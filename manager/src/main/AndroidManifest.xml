@@ -125,7 +125,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
-            android:theme="@style/GrantPermissions">
+            android:theme="@style/Theme.App.DialogHost">
             <intent-filter>
                 <action android:name="${applicationId}.intent.action.REQUEST_PERMISSION" />
 

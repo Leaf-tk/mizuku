@@ -11,19 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
-import moe.shizuku.manager.ktx.toHtml
 import moe.shizuku.manager.app.AppActivity
-import moe.shizuku.manager.compose.theme.LocalIsMiuix
 import moe.shizuku.manager.compose.theme.ShizukuAppTheme
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -74,7 +68,7 @@ class LegacyIsNotSupportedActivity : AppActivity() {
                         onOpenShizuku = {
                             startActivity(
                                 Intent(this@LegacyIsNotSupportedActivity, MainActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         },
                     )
@@ -101,78 +95,41 @@ private fun LegacyV3SupportDialog(
     val title = stringResource(R.string.dialog_requesting_legacy_title, label)
     val openShizukuText = stringResource(R.string.dialog_requesting_legacy_button_open_shizuku)
     val okText = stringResource(android.R.string.ok)
+    val messagePlain = stringResource(R.string.dialog_requesting_legacy_message_plain, label)
 
-    if (LocalIsMiuix.current) {
-        val messagePlain = stringResource(R.string.dialog_requesting_legacy_message_plain, label)
-        WindowDialog(
-            show = true,
-            onDismissRequest = onDismiss,
-            title = title,
-            content = {
-                Column {
-                    Text(
-                        text = messagePlain,
-                        color = MiuixTheme.colorScheme.onSurface,
+    WindowDialog(
+        show = true,
+        onDismissRequest = onDismiss,
+        title = title,
+        content = {
+            Column {
+                Text(
+                    text = messagePlain,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(
+                        text = okText,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            text = okText,
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = openShizukuText,
-                            onClick = {
-                                onOpenShizuku()
-                                onDismiss()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                    }
+                    TextButton(
+                        text = openShizukuText,
+                        onClick = {
+                            onOpenShizuku()
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
                 }
             }
-        )
-    } else {
-        val context = LocalContext.current
-        val messageHtml = context.getString(R.string.dialog_requesting_legacy_message, label)
-            .toHtml(rikka.html.text.HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE)
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = {
-                androidx.compose.material3.Text(text = title)
-            },
-            text = {
-                AndroidView(
-                    factory = { ctx ->
-                        android.widget.TextView(ctx).apply {
-                            text = messageHtml
-                        }
-                    },
-                    update = { tv ->
-                        tv.text = messageHtml
-                    },
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    onOpenShizuku()
-                    onDismiss()
-                }) {
-                    androidx.compose.material3.Text(openShizukuText)
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    androidx.compose.material3.Text(okText)
-                }
-            },
-        )
-    }
+        },
+    )
 }
 
 @Composable
@@ -182,55 +139,26 @@ private fun LegacyNotSupportedDialog(
 ) {
     val title = stringResource(R.string.dialog_legacy_not_support_title, label)
     val okText = stringResource(android.R.string.ok)
+    val messagePlain = stringResource(R.string.dialog_legacy_not_support_message_plain, label)
 
-    if (LocalIsMiuix.current) {
-        val messagePlain = stringResource(R.string.dialog_legacy_not_support_message_plain, label)
-        WindowDialog(
-            show = true,
-            onDismissRequest = onDismiss,
-            title = title,
-            content = {
-                Column {
-                    Text(
-                        text = messagePlain,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    TextButton(
-                        text = okText,
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        )
-    } else {
-        val context = LocalContext.current
-        val messageHtml = context.getString(R.string.dialog_legacy_not_support_message, label)
-            .toHtml(rikka.html.text.HtmlCompat.FROM_HTML_OPTION_TRIM_WHITESPACE)
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = {
-                androidx.compose.material3.Text(text = title)
-            },
-            text = {
-                AndroidView(
-                    factory = { ctx ->
-                        android.widget.TextView(ctx).apply {
-                            text = messageHtml
-                        }
-                    },
-                    update = { tv ->
-                        tv.text = messageHtml
-                    },
+    WindowDialog(
+        show = true,
+        onDismissRequest = onDismiss,
+        title = title,
+        content = {
+            Column {
+                Text(
+                    text = messagePlain,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = onDismiss) {
-                    androidx.compose.material3.Text(okText)
-                }
-            },
-        )
-    }
+                Spacer(modifier = Modifier.height(24.dp))
+                TextButton(
+                    text = okText,
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        },
+    )
 }

@@ -1,17 +1,21 @@
 package moe.shizuku.manager.adb
 
 import android.Manifest.permission.WRITE_SECURE_SETTINGS
-import android.content.pm.PackageManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import java.io.EOFException
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbClient
@@ -39,6 +43,13 @@ object AdbStarter {
                     }
 
                 var activePort = port
+                if (activePort <= 0) {
+                    log?.invoke("Searching for wireless debugging port...")
+                    activePort = discoverTlsPort(context)
+                    if (activePort <= 0) {
+                        throw SocketTimeoutException("Wireless debugging port not found")
+                    }
+                }
                 val tcpMode = ShizukuSettings.getTcpMode()
                 val tcpPort = ShizukuSettings.getTcpPort()
                 if (tcpMode && activePort != tcpPort) {
@@ -103,6 +114,32 @@ object AdbStarter {
                 }
             }
         }
+    }
+
+    private suspend fun discoverTlsPort(context: Context): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return -1
+        if (context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
+            Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
+        }
+        return withTimeoutOrNull(15_000L) {
+            withContext(Dispatchers.Main) {
+                suspendCancellableCoroutine { cont ->
+                    val adbMdns = AdbMdns(context, AdbMdns.TLS_CONNECT) { discoveredPort ->
+                        if (discoveredPort in 1..65535 && cont.isActive) {
+                            cont.resume(discoveredPort)
+                        }
+                    }
+                    cont.invokeOnCancellation {
+                        adbMdns.stop()
+                    }
+                    try {
+                        adbMdns.start()
+                    } catch (_: Throwable) {
+                        if (cont.isActive) cont.resume(-1)
+                    }
+                }
+            }
+        } ?: -1
     }
 
     private suspend fun connectWithRetry(client: AdbClient) {

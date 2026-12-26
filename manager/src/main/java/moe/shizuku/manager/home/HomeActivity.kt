@@ -8,21 +8,20 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbPairingService
 import moe.shizuku.manager.adb.AdbStarter
 import moe.shizuku.manager.app.AppActivity
-import moe.shizuku.manager.compose.screens.HomeScreen
 import moe.shizuku.manager.compose.screens.MiuixMainScreen
-import moe.shizuku.manager.compose.theme.LocalIsMiuix
 import moe.shizuku.manager.compose.theme.ShizukuAppTheme
 import moe.shizuku.manager.management.AppsViewModel
 import moe.shizuku.manager.receiver.NotifCancelReceiver
 import moe.shizuku.manager.settings.AppearanceActivity
-import moe.shizuku.manager.settings.SettingsActivity
-import moe.shizuku.manager.starter.StarterActivity
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import rikka.lifecycle.Status
@@ -31,6 +30,8 @@ open class HomeActivity : AppActivity() {
 
     private val homeModel: HomeViewModel by viewModels()
     private val appsModel: AppsViewModel by viewModels()
+    private val starterModel: moe.shizuku.manager.starter.ViewModel by viewModels()
+    private var showStarterSheet by mutableStateOf(false)
 
     private val stateListener: (ShizukuStateMachine.State) -> Unit = {
         if (ShizukuStateMachine.isRunning()) {
@@ -47,11 +48,11 @@ open class HomeActivity : AppActivity() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
+                android.graphics.Color.TRANSPARENT,
             ),
             navigationBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
+                android.graphics.Color.TRANSPARENT,
             ),
         )
         window.isNavigationBarContrastEnforced = false
@@ -62,57 +63,32 @@ open class HomeActivity : AppActivity() {
                 if (status.uid == -1) return@observe // service not running, keep last known launch mode
                 ShizukuSettings.setLastLaunchMode(
                     if (status.uid == 0) ShizukuSettings.LaunchMethod.ROOT
-                    else ShizukuSettings.LaunchMethod.ADB
+                    else ShizukuSettings.LaunchMethod.ADB,
                 )
             }
         }
 
         setContent {
             ShizukuAppTheme {
-                if (LocalIsMiuix.current) {
-                    MiuixMainScreen(
-                        homeViewModel = homeModel,
-                        appsViewModel = appsModel,
-                        onNavigateToStarter = { isRoot, port ->
-                            startActivity(Intent(this, StarterActivity::class.java).apply {
-                                putExtra(StarterActivity.EXTRA_IS_ROOT, isRoot)
-                                putExtra(StarterActivity.EXTRA_PORT, port)
-                            })
-                        },
-                        onNavigateToShellTutorial = {
-                            startActivity(Intent(this, moe.shizuku.manager.shell.ShellTutorialActivity::class.java))
-                        },
-                        onNavigateToAdbPairingTutorial = {
-                            startActivity(Intent(this, moe.shizuku.manager.adb.AdbPairingTutorialActivity::class.java))
-                        },
-                        onNavigateToAppearance = {
-                            startActivity(Intent(this, AppearanceActivity::class.java))
-                        },
-                    )
-                } else {
-                    HomeScreen(
-                        homeViewModel = homeModel,
-                        appsViewModel = appsModel,
-                        onNavigateToSettings = {
-                            startActivity(Intent(this, SettingsActivity::class.java))
-                        },
-                        onNavigateToAppManagement = {
-                            startActivity(Intent(this, moe.shizuku.manager.management.ApplicationManagementActivity::class.java))
-                        },
-                        onNavigateToStarter = { isRoot, port ->
-                            startActivity(Intent(this, StarterActivity::class.java).apply {
-                                putExtra(StarterActivity.EXTRA_IS_ROOT, isRoot)
-                                putExtra(StarterActivity.EXTRA_PORT, port)
-                            })
-                        },
-                        onNavigateToShellTutorial = {
-                            startActivity(Intent(this, moe.shizuku.manager.shell.ShellTutorialActivity::class.java))
-                        },
-                        onNavigateToAdbPairingTutorial = {
-                            startActivity(Intent(this, moe.shizuku.manager.adb.AdbPairingTutorialActivity::class.java))
-                        },
-                    )
-                }
+                MiuixMainScreen(
+                    homeViewModel = homeModel,
+                    appsViewModel = appsModel,
+                    starterViewModel = starterModel,
+                    showStarterSheet = showStarterSheet,
+                    onStarterSheetDismiss = { showStarterSheet = false },
+                    onNavigateToStarter = { isRoot, port ->
+                        launchStarter(isRoot, port)
+                    },
+                    onNavigateToShellTutorial = {
+                        startActivity(Intent(this, moe.shizuku.manager.shell.ShellTutorialActivity::class.java))
+                    },
+                    onNavigateToAdbPairingTutorial = {
+                        startActivity(Intent(this, moe.shizuku.manager.adb.AdbPairingTutorialActivity::class.java))
+                    },
+                    onNavigateToAppearance = {
+                        startActivity(Intent(this, AppearanceActivity::class.java))
+                    },
+                )
             }
         }
 
@@ -148,26 +124,33 @@ open class HomeActivity : AppActivity() {
         if (adbEnabled == 0) return
 
         val tcpPort = EnvironmentUtils.getAdbTcpPort()
-        val tcpMode = moe.shizuku.manager.ShizukuSettings.getTcpMode()
+        val tcpMode = ShizukuSettings.getTcpMode()
 
         if (tcpPort <= 0 && !EnvironmentUtils.isTlsSupported()) {
             return
         } else if (tcpPort <= 0) {
-            startActivity(Intent(this, StarterActivity::class.java))
+            launchStarter(false, 0)
         } else if (!tcpMode) {
-            lifecycleScope.launch { AdbStarter.stopTcp(this@HomeActivity, tcpPort) }
-            startActivity(Intent(this, StarterActivity::class.java))
+            lifecycleScope.launch {
+                AdbStarter.stopTcp(this@HomeActivity, tcpPort)
+                launchStarter(false, 0)
+            }
         } else {
-            startActivity(Intent(this, StarterActivity::class.java).apply {
-                putExtra(StarterActivity.EXTRA_PORT, tcpPort)
-            })
+            launchStarter(false, tcpPort)
         }
+    }
+
+    private fun launchStarter(isRoot: Boolean, port: Int) {
+        starterModel.resetAndStart(isRoot, port)
+        showStarterSheet = true
     }
 
     override fun onResume() {
         super.onResume()
         homeModel.reload()
-        appsModel.load()
+        if (ShizukuStateMachine.isRunning()) {
+            appsModel.load()
+        }
     }
 
     override fun onDestroy() {

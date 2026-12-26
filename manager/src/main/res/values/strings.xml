@@ -264,6 +264,7 @@ Wi-Fi is required. Shizuku will continue running and wait for a Wi-Fi connection
     <string name="permission_description">Allow the app to use Shizuku.</string>
     <string name="permission_warning_template"><![CDATA[Allow <b>%1$s</b> to %2$s?]]></string>
     <string name="permission_warning_template_plain">Allow %1$s to %2$s?</string>
+    <string name="permission_dialog_request_summary">Requesting permission to use Shizuku</string>
     <string name="grant_dialog_button_allow_always">Allow all the time</string>
     <string name="grant_dialog_button_deny">"Deny"</string>
 
@@ -316,5 +317,53 @@ Wi-Fi is required. Shizuku will continue running and wait for a Wi-Fi connection
     <string name="dialog_requesting_legacy_message_plain">%1$s has modern Shizuku support, but it\'s requesting legacy Shizuku. This could because Shizuku is not running, please check in Shizuku app. Legacy Shizuku has been deprecated since March 2019.</string>
     <string name="dialog_requesting_legacy_button_open_shizuku">Open Shizuku</string>
     <string name="wadb_notification_attempt_now">Attempt now</string>
+
+    <!-- Redesigned Home, Automation, Tutorials & Starter Sheet -->
+    <string name="home_status_running_short">Running</string>
+    <string name="home_status_stopped_short">Not running</string>
+    <string name="home_status_starting_short">Starting…</string>
+    <string name="home_status_stopping_short">Stopping…</string>
+    <string name="home_metric_authorized">Authorized</string>
+    <string name="home_metric_channel">Channel</string>
+    <string name="home_metric_port">Local port</string>
+    <string name="home_channel_wireless">Wireless</string>
+    <string name="home_channel_root">Root</string>
+    <string name="home_channel_adb">ADB</string>
+    <string name="home_section_start_methods">Start methods</string>
+    <string name="home_section_utilities">Utilities</string>
+    <string name="home_start_method_wireless">Wireless</string>
+    <string name="home_start_method_root">Root</string>
+    <string name="home_start_method_adb">PC ADB</string>
+    <string name="home_start_via_wireless">Start via Wireless debugging</string>
+    <string name="home_start_via_root">Start with Root</string>
+    <string name="home_restart_service">Restart Shizuku</string>
+    <string name="home_pair_wireless_title">Pair wireless debugging</string>
+    <string name="home_pair_wireless_summary">Pair with pairing code on Android 11+</string>
+    <string name="home_learn_sui_title">Learn about Sui</string>
+    <string name="home_learn_sui_summary">Magisk module alternative for rooted devices</string>
+    <string name="home_adb_command_summary">Copy the adb shell start command</string>
+    <string name="home_adb_help_summary">Read setup steps for PC ADB</string>
+    <string name="home_wireless_guide_summary">Read wireless debugging setup and pairing steps</string>
+    <string name="home_automation_short_title">Automation apps</string>
+    <string name="home_automation_short_summary">Control Shizuku via Tasker or MacroDroid</string>
+    <string name="home_terminal_short_title">Terminal (rish)</string>
+    <string name="home_automation_section_action">1. Select action</string>
+    <string name="home_automation_section_params">2. Broadcast parameters (tap to copy)</string>
+    <string name="home_automation_section_token">Security token</string>
+    <string name="home_automation_action_start_title">Start Shizuku</string>
+    <string name="home_automation_action_stop_title">Stop Shizuku</string>
+    <string name="home_automation_regenerate_token_title">Regenerate auth token</string>
+    <string name="home_automation_regenerate_token_summary">Old intents will stop working after regenerating</string>
+    <string name="home_automation_target_broadcast">Broadcast Receiver</string>
+    <string name="tutorial_section_steps">Steps</string>
+    <string name="tutorial_section_notes">Notes</string>
+    <string name="terminal_tap_to_copy">Tap to copy command</string>
+    <string name="starter_status_running">Starting Shizuku…</string>
+    <string name="starter_status_success">Shizuku started successfully</string>
+    <string name="starter_status_failed">Failed to start Shizuku</string>
+    <string name="starter_action_copy_log">Copy log</string>
+    <string name="starter_auto_close_hint">Closing automatically…</string>
+    <string name="home_adb_is_limited_short_title">ADB permissions limited</string>
+    <string name="home_adb_is_limited_short_summary">Tap to read help for your device</string>
 
 </resources>

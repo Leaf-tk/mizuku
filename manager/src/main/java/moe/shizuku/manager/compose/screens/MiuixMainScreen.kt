@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.compose.components.FloatingBottomBar
 import moe.shizuku.manager.compose.components.FloatingBottomBarItem
+import moe.shizuku.manager.compose.components.miuix.AppSymbols
 import moe.shizuku.manager.compose.components.miuix.LocalPageBackdrop
 import moe.shizuku.manager.compose.components.miuix.ContentSizedGlassNavigationBar
 import moe.shizuku.manager.compose.components.miuix.isOs4WideWindow
@@ -76,13 +77,6 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.All
-import top.yukonga.miuix.kmp.icon.glass.HomeOutline
-import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
-import top.yukonga.miuix.kmp.icon.glass.Sort
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -96,6 +90,9 @@ fun MiuixMainScreen(
     onNavigateToShellTutorial: () -> Unit,
     onNavigateToAdbPairingTutorial: () -> Unit,
     onNavigateToAppearance: () -> Unit,
+    starterViewModel: moe.shizuku.manager.starter.ViewModel? = null,
+    showStarterSheet: Boolean = false,
+    onStarterSheetDismiss: () -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
     val mainPagerState = rememberMainPagerState(pagerState)
@@ -131,18 +128,12 @@ fun MiuixMainScreen(
     val themeState = LocalThemeState.current
     val effectsEnabled = themeState.enableBlur && isRuntimeShaderSupported()
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val pageBackdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
-    val navigationBackdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val navigationBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val destinations = listOf(
-        GlassNavigationItem(MiuixIcons.Glass.HomeOutline, stringResource(R.string.app_name)),
-        GlassNavigationItem(MiuixIcons.Glass.All, stringResource(R.string.navigation_apps), stringResource(R.string.home_app_management_title)),
-        GlassNavigationItem(MiuixIcons.Glass.SettingsOutline, stringResource(R.string.settings_title)),
+        GlassNavigationItem(AppSymbols.Home, stringResource(R.string.app_name)),
+        GlassNavigationItem(AppSymbols.Apps, stringResource(R.string.navigation_apps), stringResource(R.string.home_app_management_title)),
+        GlassNavigationItem(AppSymbols.Settings, stringResource(R.string.settings_title)),
     )
 
     // The outer host renders dialogs outside both recordings, including their scrims.
@@ -243,7 +234,7 @@ fun MiuixMainScreen(
                                                 modifier = Modifier.glassPopupAnchor(topMenuAnchor, cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
                                             ) {
                                                 Icon(
-                                                    MiuixIcons.Glass.More,
+                                                    AppSymbols.More,
                                                     stringResource(R.string.settings_title),
                                                     Modifier.size(28.dp).glassPopupAnchorContent(topMenuAnchor),
                                                 )
@@ -280,19 +271,19 @@ fun MiuixMainScreen(
                                                 scrollBehavior = appsScrollBehavior,
                                                 actions = {
                                                     GlassIconButton(onClick = { searchExpanded = true }) {
-                                                        Icon(MiuixIcons.Glass.Search, stringResource(R.string.search_apps), Modifier.size(28.dp))
+                                                        Icon(AppSymbols.Search, stringResource(R.string.search_apps), Modifier.size(28.dp))
                                                     }
                                                     GlassIconButton(
                                                         onClick = { showSortPopup = true },
                                                         modifier = Modifier.glassPopupAnchor(sortMenuAnchor, cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
                                                     ) {
-                                                        Icon(MiuixIcons.Glass.Sort, stringResource(R.string.menu_sort), Modifier.size(28.dp).glassPopupAnchorContent(sortMenuAnchor))
+                                                        Icon(AppSymbols.Sort1, stringResource(R.string.menu_sort), Modifier.size(28.dp).glassPopupAnchorContent(sortMenuAnchor))
                                                     }
                                                     GlassIconButton(
                                                         onClick = { showMorePopup = true },
                                                         modifier = Modifier.glassPopupAnchor(moreMenuAnchor, cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2, floating = true),
                                                     ) {
-                                                        Icon(MiuixIcons.Glass.More, stringResource(R.string.settings_title), Modifier.size(28.dp).glassPopupAnchorContent(moreMenuAnchor))
+                                                        Icon(AppSymbols.More, stringResource(R.string.settings_title), Modifier.size(28.dp).glassPopupAnchorContent(moreMenuAnchor))
                                                     }
                                                 },
                                                 content = listContent,
@@ -320,7 +311,7 @@ fun MiuixMainScreen(
                     show = showTopPopup,
                     onDismissRequest = { showTopPopup = false },
                     anchor = topMenuAnchor,
-                    anchorContent = { Icon(MiuixIcons.Glass.More, null, Modifier.size(28.dp)) },
+                    anchorContent = { Icon(AppSymbols.More, null, Modifier.size(28.dp)) },
                     entries = listOf(DropdownEntry(items = listOf(DropdownItem(
                         text = stringResource(R.string.action_stop),
                         onClick = { showStopDialog = true },
@@ -331,7 +322,7 @@ fun MiuixMainScreen(
                     show = showSortPopup,
                     onDismissRequest = { showSortPopup = false },
                     anchor = sortMenuAnchor,
-                    anchorContent = { Icon(MiuixIcons.Glass.Sort, null, Modifier.size(28.dp)) },
+                    anchorContent = { Icon(AppSymbols.Sort1, null, Modifier.size(28.dp)) },
                     entries = listOf(DropdownEntry(items = listOf(
                         DropdownItem(text = stringResource(R.string.sort_by_name), selected = sortOption == 0, onClick = { sortOption = 0 }),
                         DropdownItem(text = stringResource(R.string.sort_by_package_name), selected = sortOption == 1, onClick = { sortOption = 1 }),
@@ -342,7 +333,7 @@ fun MiuixMainScreen(
                     show = showMorePopup,
                     onDismissRequest = { showMorePopup = false },
                     anchor = moreMenuAnchor,
-                    anchorContent = { Icon(MiuixIcons.Glass.More, null, Modifier.size(28.dp)) },
+                    anchorContent = { Icon(AppSymbols.More, null, Modifier.size(28.dp)) },
                     entries = listOf(DropdownEntry(items = listOf(DropdownItem(
                         text = stringResource(R.string.show_system_apps),
                         selected = showSystemApps,
@@ -350,6 +341,13 @@ fun MiuixMainScreen(
                     )))),
                     backdrop = LocalPageBackdrop.current,
                 )
+                if (starterViewModel != null) {
+                    MiuixStarterBottomSheet(
+                        show = showStarterSheet,
+                        viewModel = starterViewModel,
+                        onDismiss = onStarterSheetDismiss,
+                    )
+                }
                 GlassDialog(
                     show = showStopDialog,
                     onDismissRequest = { showStopDialog = false },
@@ -393,10 +391,7 @@ private fun MiuixMainPageWrapper(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     Scaffold(
         modifier = modifier,
         topBar = {

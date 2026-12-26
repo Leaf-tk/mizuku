@@ -46,7 +46,6 @@ object ThemeStore {
     }
 
     private fun read(): ThemeState = ThemeState(
-        uiStyle = UiStyle.fromValue(prefs.getInt(Keys.UI_STYLE, UiStyle.Miuix.value)),
         darkMode = DarkMode.fromValue(prefs.getInt(Keys.DARK_MODE, DarkMode.FollowSystem.value)),
         pureBlack = prefs.getBoolean(Keys.PURE_BLACK, false),
         colorSource = ColorSource.fromValue(prefs.getInt(Keys.COLOR_SOURCE, ColorSource.Default.value)),
@@ -67,9 +66,6 @@ object ThemeStore {
         state = transform(state)
         prefs.edit { persist() }
     }
-
-    fun setUiStyle(value: UiStyle) =
-        update({ putInt(Keys.UI_STYLE, value.value) }) { it.copy(uiStyle = value) }
 
     fun setDarkMode(value: DarkMode) =
         update({ putInt(Keys.DARK_MODE, value.value) }) { it.copy(darkMode = value) }
@@ -105,7 +101,6 @@ object ThemeStore {
         }
 
     object Keys {
-        const val UI_STYLE = "theme_mode"
         const val DARK_MODE = "night_mode_v2"
         const val PURE_BLACK = "black_night_theme"
         const val COLOR_SOURCE = "color_source"
@@ -118,7 +113,7 @@ object ThemeStore {
     }
 
     private val ObservedKeys = setOf(
-        Keys.UI_STYLE, Keys.DARK_MODE, Keys.PURE_BLACK, Keys.COLOR_SOURCE, Keys.SEED_COLOR,
+        Keys.DARK_MODE, Keys.PURE_BLACK, Keys.COLOR_SOURCE, Keys.SEED_COLOR,
         Keys.PALETTE_STYLE, Keys.COLOR_SPEC, Keys.ENABLE_BLUR,
         Keys.FLOATING_BOTTOM_BAR, Keys.FLOATING_BOTTOM_BAR_BLUR,
     )

@@ -237,6 +237,7 @@
     <string name="permission_description">允许应用使用 Shizuku。</string>
     <string name="permission_warning_template"><![CDATA[要允许<b>%1$s</b>%2$s吗？]]></string>
     <string name="permission_warning_template_plain">要允许%1$s%2$s吗？</string>
+    <string name="permission_dialog_request_summary">请求使用 Shizuku 权限</string>
     <string name="grant_dialog_button_allow_always">始终允许</string>
     <string name="grant_dialog_button_deny">"拒绝"</string>
     <!-- Starter -->
@@ -285,4 +286,52 @@
     <string name="dialog_requesting_legacy_message_plain">%1$s 支持现代 Shizuku，但它正在请求旧式 Shizuku。这可能是因为 Shizuku 没有运行，请在 Shizuku 应用内检查。 旧式 Shizuku 已于 2019 年 3 月被弃用。</string>
     <string name="dialog_requesting_legacy_button_open_shizuku">打开 Shizuku</string>
     <string name="wadb_notification_attempt_now">现在尝试</string>
+
+    <!-- Redesigned Home, Automation, Tutorials & Starter Sheet -->
+    <string name="home_status_running_short">正在运行</string>
+    <string name="home_status_stopped_short">未运行</string>
+    <string name="home_status_starting_short">正在启动…</string>
+    <string name="home_status_stopping_short">正在停止…</string>
+    <string name="home_metric_authorized">已授权</string>
+    <string name="home_metric_channel">运行通道</string>
+    <string name="home_metric_port">本地端口</string>
+    <string name="home_channel_wireless">无线调试</string>
+    <string name="home_channel_root">Root</string>
+    <string name="home_channel_adb">ADB</string>
+    <string name="home_section_start_methods">启动方式</string>
+    <string name="home_section_utilities">实用工具</string>
+    <string name="home_start_method_wireless">无线调试</string>
+    <string name="home_start_method_root">Root 权限</string>
+    <string name="home_start_method_adb">电脑 ADB</string>
+    <string name="home_start_via_wireless">通过无线调试启动</string>
+    <string name="home_start_via_root">通过 Root 启动</string>
+    <string name="home_restart_service">重新启动 Shizuku</string>
+    <string name="home_pair_wireless_title">配对无线调试</string>
+    <string name="home_pair_wireless_summary">在 Android 11+ 上使用配对码配对</string>
+    <string name="home_learn_sui_title">了解 Sui</string>
+    <string name="home_learn_sui_summary">面向 Root 设备的 Magisk 模块替代方案</string>
+    <string name="home_adb_command_summary">复制 adb shell 启动指令</string>
+    <string name="home_adb_help_summary">阅读电脑 ADB 启动步骤与注意事项</string>
+    <string name="home_wireless_guide_summary">查看无线调试启用与配对步骤</string>
+    <string name="home_automation_short_title">自动化应用</string>
+    <string name="home_automation_short_summary">通过 Tasker 或 MacroDroid 控制 Shizuku</string>
+    <string name="home_terminal_short_title">终端应用（rish）</string>
+    <string name="home_automation_section_action">1. 选择要执行的操作</string>
+    <string name="home_automation_section_params">2. 广播参数（点按即可复制）</string>
+    <string name="home_automation_section_token">安全令牌</string>
+    <string name="home_automation_action_start_title">启动 Shizuku</string>
+    <string name="home_automation_action_stop_title">停止 Shizuku</string>
+    <string name="home_automation_regenerate_token_title">重新生成认证令牌</string>
+    <string name="home_automation_regenerate_token_summary">重新生成后，原有自动化规则需更新令牌</string>
+    <string name="home_automation_target_broadcast">广播接收器 (Broadcast Receiver)</string>
+    <string name="tutorial_section_steps">操作步骤</string>
+    <string name="tutorial_section_notes">注意事项</string>
+    <string name="terminal_tap_to_copy">点按复制命令</string>
+    <string name="starter_status_running">正在启动 Shizuku…</string>
+    <string name="starter_status_success">Shizuku 已启动成功</string>
+    <string name="starter_status_failed">启动 Shizuku 失败</string>
+    <string name="starter_action_copy_log">复制日志</string>
+    <string name="starter_auto_close_hint">即将自动关闭…</string>
+    <string name="home_adb_is_limited_short_title">ADB 权限受限</string>
+    <string name="home_adb_is_limited_short_summary">点按查看针对您设备的解除方法</string>
 </resources>

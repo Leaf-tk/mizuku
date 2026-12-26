@@ -40,14 +40,12 @@ import moe.shizuku.manager.theme.LocaleStore
 import moe.shizuku.manager.theme.PaletteStyle
 import moe.shizuku.manager.theme.PresetSeedColors
 import moe.shizuku.manager.theme.ThemeStore
-import moe.shizuku.manager.theme.UiStyle
 import moe.shizuku.manager.theme.colorSchemeFromSeed
 import rikka.shizuku.manager.ShizukuLocales
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -81,20 +79,10 @@ fun AppearanceScreen(
         ),
         overscrollEffect = null,
     ) {
-        // ---- Style: which design system, and light/dark ----
+        // ---- Style: light/dark ----
         item { SmallTitle(text = stringResource(R.string.appearance_style)) }
         item {
             SettingsCard {
-                AppearanceDropdownPreference(
-                    title = stringResource(R.string.settings_theme_mode),
-                    items = listOf(
-                        stringResource(R.string.ui_style_material),
-                        stringResource(R.string.ui_style_miuix),
-                    ),
-                    selectedIndex = state.uiStyle.value,
-                    onSelectedIndexChange = { ThemeStore.setUiStyle(UiStyle.fromValue(it)) },
-                )
-
                 AppearanceDropdownPreference(
                     title = stringResource(R.string.dark_theme),
                     items = listOf(
@@ -176,37 +164,35 @@ fun AppearanceScreen(
             }
         }
 
-        // ---- Effects (Miuix only) ----
-        if (state.isMiuix) {
-            item { SmallTitle(text = stringResource(R.string.appearance_effects)) }
-            item {
-                SettingsCard {
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_enable_blur),
-                        summary = stringResource(R.string.settings_enable_blur_summary),
-                        checked = state.enableBlur,
-                        onCheckedChange = { ThemeStore.setEnableBlur(it) },
-                    )
+        // ---- Effects ----
+        item { SmallTitle(text = stringResource(R.string.appearance_effects)) }
+        item {
+            SettingsCard {
+                SwitchPreference(
+                    title = stringResource(R.string.settings_enable_blur),
+                    summary = stringResource(R.string.settings_enable_blur_summary),
+                    checked = state.enableBlur,
+                    onCheckedChange = { ThemeStore.setEnableBlur(it) },
+                )
 
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_floating_bottom_bar),
-                        summary = stringResource(R.string.settings_floating_bottom_bar_summary),
-                        checked = state.enableFloatingBottomBar,
-                        onCheckedChange = { ThemeStore.setEnableFloatingBottomBar(it) },
-                    )
+                SwitchPreference(
+                    title = stringResource(R.string.settings_floating_bottom_bar),
+                    summary = stringResource(R.string.settings_floating_bottom_bar_summary),
+                    checked = state.enableFloatingBottomBar,
+                    onCheckedChange = { ThemeStore.setEnableFloatingBottomBar(it) },
+                )
 
-                    CapturedAnimatedVisibility(
-                        visible = state.enableFloatingBottomBar &&
-                            state.enableBlur &&
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    ) {
-                        SwitchPreference(
-                            title = stringResource(R.string.settings_floating_bottom_bar_blur),
-                            summary = stringResource(R.string.settings_floating_bottom_bar_blur_summary),
-                            checked = state.enableFloatingBottomBarBlur,
-                            onCheckedChange = { ThemeStore.setEnableFloatingBottomBarBlur(it) },
-                        )
-                    }
+                CapturedAnimatedVisibility(
+                    visible = state.enableFloatingBottomBar &&
+                        state.enableBlur &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_floating_bottom_bar_blur),
+                        summary = stringResource(R.string.settings_floating_bottom_bar_blur_summary),
+                        checked = state.enableFloatingBottomBarBlur,
+                        onCheckedChange = { ThemeStore.setEnableFloatingBottomBarBlur(it) },
+                    )
                 }
             }
         }
@@ -236,7 +222,6 @@ fun AppearanceScreen(
     }
 }
 
-/** The Material host has no Miuix popup host; only the OS4 branch uses page-hosted Glass. */
 @Composable
 private fun AppearanceDropdownPreference(
     title: String,
@@ -246,27 +231,16 @@ private fun AppearanceDropdownPreference(
     enabled: Boolean = true,
     onSelectedIndexChange: (Int) -> Unit,
 ) {
-    if (ThemeStore.state.isMiuix) {
-        GlassDropdownPreference(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            enabled = enabled,
-            backdrop = LocalPageBackdrop.current,
-            renderInRootScaffold = true,
-            onSelectedIndexChange = onSelectedIndexChange,
-        )
-    } else {
-        WindowDropdownPreference(
-            title = title,
-            summary = summary,
-            items = items,
-            selectedIndex = selectedIndex,
-            enabled = enabled,
-            onSelectedIndexChange = onSelectedIndexChange,
-        )
-    }
+    GlassDropdownPreference(
+        title = title,
+        summary = summary,
+        items = items,
+        selectedIndex = selectedIndex,
+        enabled = enabled,
+        backdrop = LocalPageBackdrop.current,
+        renderInRootScaffold = true,
+        onSelectedIndexChange = onSelectedIndexChange,
+    )
 }
 
 @Composable

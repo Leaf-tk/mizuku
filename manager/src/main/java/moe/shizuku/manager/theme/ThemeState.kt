@@ -4,18 +4,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Which design system renders the app.
- */
-enum class UiStyle(val value: Int) {
-    Material(0),
-    Miuix(1);
-
-    companion object {
-        fun fromValue(value: Int): UiStyle = entries.firstOrNull { it.value == value } ?: Miuix
-    }
-}
-
-/**
  * Light/dark selection. Resolved against the system setting only when [FollowSystem].
  */
 enum class DarkMode(val value: Int) {
@@ -110,7 +98,6 @@ val PresetSeedColors: List<SeedColor> = listOf(
  */
 @Immutable
 data class ThemeState(
-    val uiStyle: UiStyle = UiStyle.Miuix,
     val darkMode: DarkMode = DarkMode.FollowSystem,
     val pureBlack: Boolean = false,
     val colorSource: ColorSource = ColorSource.Default,
@@ -121,8 +108,6 @@ data class ThemeState(
     val enableFloatingBottomBar: Boolean = false,
     val enableFloatingBottomBarBlur: Boolean = false,
 ) {
-    val isMiuix: Boolean get() = uiStyle == UiStyle.Miuix
-
     /** True when the palette is driven by a seed (custom or wallpaper) rather than the stock palette. */
     val isSeeded: Boolean get() = colorSource != ColorSource.Default
 

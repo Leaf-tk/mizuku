@@ -60,9 +60,7 @@ import moe.shizuku.manager.R
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import moe.shizuku.manager.compose.components.miuix.AppSymbols
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 
 // Search Box Composable
@@ -220,7 +218,7 @@ fun SearchBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = MiuixIcons.Basic.Search,
+                    imageVector = AppSymbols.Search,
                     contentDescription = "search",
                     modifier = Modifier
                         .size(44.dp)
@@ -236,7 +234,7 @@ fun SearchBar(
                     exit = fadeOut() + scaleOut(),
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Basic.SearchCleanup,
+                        imageVector = AppSymbols.SearchBoxClear,
                         tint = colorScheme.onSurface,
                         contentDescription = "Clean",
                         modifier = Modifier
@@ -273,7 +271,7 @@ fun SearchBarFake(
         label = label,
         leadingIcon = {
             Icon(
-                imageVector = MiuixIcons.Basic.Search,
+                imageVector = AppSymbols.Search,
                 contentDescription = "Search",
                 modifier = Modifier
                     .size(44.dp)

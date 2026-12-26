@@ -7,368 +7,264 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import moe.shizuku.manager.R
 import moe.shizuku.manager.adb.AdbPairingService
 import moe.shizuku.manager.compose.components.miuix.Os4Scaffold
-import moe.shizuku.manager.compose.theme.LocalIsMiuix
 import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.SettingsPage
 import rikka.compatibility.DeviceCompatibility
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdbPairingTutorialScreen(
     onNavigateBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    var notificationEnabled by remember {
+    val notificationEnabled by remember {
         val nm = context.getSystemService(NotificationManager::class.java)
         val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.getNotificationChannel(AdbPairingService.NOTIFICATION_CHANNEL)
         } else null
         mutableStateOf(
             nm.areNotificationsEnabled() &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE),
         )
     }
 
-    if (LocalIsMiuix.current) {
-        Os4Scaffold(
-            title = stringResource(R.string.adb_pairing_tutorial_title),
-            onBack = onNavigateBack,
-        ) { paddingValues, scrollBehavior, contentModifier ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(contentModifier)
-                    .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = paddingValues.calculateTopPadding() + 12.dp,
-                        bottom = paddingValues.calculateBottomPadding() + 16.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MiuixPairingTutorialContent(notificationEnabled)
-            }
-        }
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.adb_pairing_tutorial_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
+    Os4Scaffold(
+        title = stringResource(R.string.adb_pairing_tutorial_title),
+        onBack = onNavigateBack,
+    ) { paddingValues, scrollBehavior, contentModifier ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .then(contentModifier)
+                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = paddingValues.calculateTopPadding() + 12.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (notificationEnabled) {
-                // Notification info card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_notification),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-
-                // Network info card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_network),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_network_limation_not_foreground),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                        )
-                    }
-                }
-
-                // MIUI warning card
-                if (DeviceCompatibility.isMiui()) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                        ),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = stringResource(R.string.adb_pairing_tutorial_content_miui),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.adb_pairing_tutorial_content_miui_2),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-                    }
-                }
-
-                // Step 1
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_steps),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = {
-                            SettingsHelper.launchOrHighlightWirelessDebugging(context)
-                        }) {
-                            Text(stringResource(R.string.development_settings))
-                        }
-                    }
-                }
-
-                // Step 2
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_enter_pairing_code),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-
-                // Step 3
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_finish),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                }
-            } else {
-                // Notification disabled warning card
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = stringResource(R.string.adb_pairing_tutorial_content_notification_blocked),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = {
-                                context.startActivity(
-                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                    }
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ),
-                        ) {
-                            Text(stringResource(R.string.notification_settings))
-                        }
-                    }
-                }
-            }
-
-            // Notification settings button (always visible)
-            if (notificationEnabled) {
-                OutlinedButton(onClick = {
-                    SettingsPage.Notifications.NotificationSettings.launch(context)
-                }) {
-                    Text(stringResource(R.string.notification_settings))
-                }
-            }
+            PairingTutorialContent(notificationEnabled)
         }
     }
 }
 
 @Composable
-private fun MiuixPairingTutorialContent(notificationEnabled: Boolean) {
+private fun PairingTutorialContent(notificationEnabled: Boolean) {
     val context = LocalContext.current
 
     if (notificationEnabled) {
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_notification),
-                style = MiuixTheme.textStyles.body1,
-            )
-        }
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_network),
-                style = MiuixTheme.textStyles.body1,
-            )
-            Spacer(Modifier.height(8.dp))
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_network_limation_not_foreground),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
         if (DeviceCompatibility.isMiui()) {
-            MiuixPairingInstructionCard {
-                MiuixText(
-                    text = stringResource(R.string.adb_pairing_tutorial_content_miui),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.error,
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.errorContainer),
+                insideMargin = PaddingValues(16.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_warning_24),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.adb_pairing_tutorial_content_miui),
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.adb_pairing_tutorial_content_miui_2),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SmallTitle(
+                text = stringResource(R.string.tutorial_section_steps),
+                insideMargin = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 6.dp),
+            )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                PairingStepRow(
+                    iconRes = R.drawable.ic_numeric_1_circle_outline_24,
+                    text = stringResource(R.string.adb_pairing_tutorial_content_steps),
+                    action = {
+                        Button(
+                            onClick = { SettingsHelper.launchOrHighlightWirelessDebugging(context) },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            cornerRadius = 14.dp,
+                            minHeight = 42.dp,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.development_settings),
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
+                    },
                 )
-                Spacer(Modifier.height(8.dp))
-                MiuixText(
-                    text = stringResource(R.string.adb_pairing_tutorial_content_miui_2),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.error,
+                PairingStepRow(
+                    iconRes = R.drawable.ic_numeric_2_circle_outline_24,
+                    text = stringResource(R.string.adb_pairing_tutorial_content_enter_pairing_code),
+                )
+                PairingStepRow(
+                    iconRes = R.drawable.ic_numeric_3_circle_outline_24,
+                    text = stringResource(R.string.adb_pairing_tutorial_content_finish),
                 )
             }
         }
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_steps),
-                style = MiuixTheme.textStyles.body1,
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            SmallTitle(
+                text = stringResource(R.string.tutorial_section_notes),
+                insideMargin = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 6.dp),
             )
-            Spacer(Modifier.height(12.dp))
-            MiuixTextButton(
-                text = stringResource(R.string.development_settings),
-                onClick = { SettingsHelper.launchOrHighlightWirelessDebugging(context) },
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_enter_pairing_code),
-                style = MiuixTheme.textStyles.body1,
-            )
-        }
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_finish),
-                style = MiuixTheme.textStyles.body1,
-            )
-        }
-        MiuixTextButton(
-            text = stringResource(R.string.notification_settings),
-            onClick = { SettingsPage.Notifications.NotificationSettings.launch(context) },
-        )
-    } else {
-        MiuixPairingInstructionCard {
-            MiuixText(
-                text = stringResource(R.string.adb_pairing_tutorial_content_notification_blocked),
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.error,
-            )
-            Spacer(Modifier.height(12.dp))
-            MiuixTextButton(
-                text = stringResource(R.string.notification_settings),
-                onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        }
+            Card(modifier = Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = stringResource(R.string.notification_settings),
+                    summary = stringResource(R.string.adb_pairing_tutorial_content_notification),
+                    startAction = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_outline_notifications_active_24),
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(end = 14.dp).size(22.dp),
+                        )
+                    },
+                    onClick = { SettingsPage.Notifications.NotificationSettings.launch(context) },
+                )
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Text(
+                        text = stringResource(R.string.adb_pairing_tutorial_content_network),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
-                },
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-            )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.adb_pairing_tutorial_content_network_limation_not_foreground),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.errorContainer),
+            insideMargin = PaddingValues(16.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_warning_24),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.adb_pairing_tutorial_content_notification_blocked),
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onErrorContainer,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                },
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        cornerRadius = 14.dp,
+                        minHeight = 42.dp,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.notification_settings),
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun MiuixPairingInstructionCard(content: @Composable () -> Unit) {
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(16.dp),
+private fun PairingStepRow(
+    iconRes: Int,
+    text: String,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        content()
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 1.dp).size(24.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (action != null) {
+                Spacer(Modifier.height(12.dp))
+                action()
+            }
+        }
     }
 }

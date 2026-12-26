@@ -1,55 +1,48 @@
 package moe.shizuku.manager.compose.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.compose.components.miuix.AppSymbols
 import moe.shizuku.manager.compose.components.miuix.Os4Scaffold
-import moe.shizuku.manager.compose.theme.LocalIsMiuix
 import moe.shizuku.manager.starter.Starter
-import moe.shizuku.manager.utils.CustomTabsHelper
-import java.io.File
+import rikka.compatibility.DeviceCompatibility
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShellTutorialScreen(
     onNavigateBack: () -> Unit,
@@ -69,132 +62,146 @@ fun ShellTutorialScreen(
                 )
             } catch (_: Exception) {}
 
-            val rish = Starter.copyAssetToUri(context, uri, "rish", "rish")
-            val dex = Starter.copyAssetToUri(context, uri, "rish_shizuku.dex", "rish_shizuku.dex")
+            Starter.copyAssetToUri(context, uri, "rish", "rish")
+            Starter.copyAssetToUri(context, uri, "rish_shizuku.dex", "rish_shizuku.dex")
         }
     }
 
-    if (LocalIsMiuix.current) {
-        Os4Scaffold(
-            title = stringResource(R.string.home_terminal_title),
-            onBack = onNavigateBack,
-        ) { paddingValues, scrollBehavior, contentModifier ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(contentModifier)
-                    .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = paddingValues.calculateTopPadding() + 12.dp,
-                        bottom = paddingValues.calculateBottomPadding() + 16.dp,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                MiuixShellTutorialContent(onExport = { directoryLauncher.launch(null) })
-            }
-        }
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.home_terminal_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
+    Os4Scaffold(
+        title = stringResource(R.string.home_terminal_title),
+        onBack = onNavigateBack,
+    ) { paddingValues, scrollBehavior, contentModifier ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .then(contentModifier)
+                .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = paddingValues.calculateTopPadding() + 12.dp,
+                    bottom = paddingValues.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.home_terminal_description),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            ShellTutorialContent(onExport = { directoryLauncher.launch(null) })
+        }
+    }
+}
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+@Composable
+private fun ShellTutorialContent(onExport: () -> Unit) {
+    val context = LocalContext.current
+
+    Text(
+        text = stringResource(R.string.home_terminal_description),
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+
+    if (DeviceCompatibility.isMiui()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.errorContainer),
+            insideMargin = PaddingValues(16.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_warning_24),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.terminal_tutorial_1),
-                        style = MaterialTheme.typography.titleSmall,
+                        text = stringResource(R.string.terminal_tutorial_miui),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onErrorContainer,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.terminal_tutorial_1_description, "rish", "rish_shizuku.dex"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.terminal_tutorial_miui_2),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = { directoryLauncher.launch(null) }) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Spacer(modifier = Modifier.padding(4.dp))
-                        Text(stringResource(R.string.terminal_export_files))
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SmallTitle(
+            text = stringResource(R.string.tutorial_section_steps),
+            insideMargin = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 6.dp),
+        )
+        Card(modifier = Modifier.fillMaxWidth()) {
+            TerminalStepRow(
+                iconRes = R.drawable.ic_numeric_1_circle_outline_24,
+                title = stringResource(R.string.terminal_tutorial_1),
+                description = stringResource(R.string.terminal_tutorial_1_description, "rish", "rish_shizuku.dex"),
+                action = {
+                    Button(
+                        onClick = onExport,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        cornerRadius = 14.dp,
+                        minHeight = 42.dp,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.terminal_export_files),
+                            style = MiuixTheme.textStyles.button,
+                        )
                     }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                },
+            )
+            TerminalStepRow(
+                iconRes = R.drawable.ic_numeric_2_circle_outline_24,
+                title = stringResource(R.string.terminal_tutorial_2),
+                description = stringResource(R.string.terminal_tutorial_2_description, "rish", "rish", ".bashrc or .zshrc"),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { copyTextWithToast(context, "rish_command", "sh rish") }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.terminal_tutorial_2),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.terminal_tutorial_2_description, "rish", "rish", ".bashrc or .zshrc"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_numeric_3_circle_outline_24),
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 1.dp).size(24.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.terminal_tutorial_3),
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = "sh rish",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        style = MiuixTheme.textStyles.body1.copy(fontFamily = FontFamily.Monospace),
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.terminal_tap_to_copy),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
-            }
-
-            if (context.packageManager.hasSystemFeature("android.hardware.touchscreen")) {
-                Text(
-                    text = stringResource(R.string.terminal_tutorial_miui),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                Icon(
+                    imageVector = AppSymbols.Copy,
+                    contentDescription = stringResource(R.string.home_adb_dialog_view_command_copy_button),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 4.dp).size(20.dp),
                 )
             }
         }
@@ -202,69 +209,41 @@ fun ShellTutorialScreen(
 }
 
 @Composable
-private fun MiuixShellTutorialContent(onExport: () -> Unit) {
-    val context = LocalContext.current
-
-    MiuixText(
-        text = stringResource(R.string.home_terminal_description),
-        style = MiuixTheme.textStyles.body1,
-    )
-    MiuixTerminalInstructionCard {
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_1),
-            style = MiuixTheme.textStyles.subtitle,
-        )
-        Spacer(Modifier.height(4.dp))
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_1_description, "rish", "rish_shizuku.dex"),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.height(12.dp))
-        MiuixTextButton(
-            text = stringResource(R.string.terminal_export_files),
-            onClick = onExport,
-            colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-        )
-    }
-    MiuixTerminalInstructionCard {
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_2),
-            style = MiuixTheme.textStyles.subtitle,
-        )
-        Spacer(Modifier.height(4.dp))
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_2_description, "rish", "rish", ".bashrc or .zshrc"),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
-    MiuixTerminalInstructionCard {
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_3),
-            style = MiuixTheme.textStyles.subtitle,
-        )
-        Spacer(Modifier.height(4.dp))
-        MiuixText(
-            text = "sh rish",
-            style = MiuixTheme.textStyles.body2.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-        )
-    }
-    if (context.packageManager.hasSystemFeature("android.hardware.touchscreen")) {
-        MiuixText(
-            text = stringResource(R.string.terminal_tutorial_miui),
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.error,
-        )
-    }
-}
-
-@Composable
-private fun MiuixTerminalInstructionCard(content: @Composable () -> Unit) {
-    MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(16.dp),
+private fun TerminalStepRow(
+    iconRes: Int,
+    title: String,
+    description: String,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        content()
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 1.dp).size(24.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = description,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            if (action != null) {
+                Spacer(Modifier.height(12.dp))
+                action()
+            }
+        }
     }
 }

@@ -4,7 +4,12 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.text.method.LinkMovementMethod
 import android.widget.TextView
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,9 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Search
-import top.yukonga.miuix.kmp.icon.glass.Close
+import moe.shizuku.manager.compose.components.miuix.AppSymbols
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -39,17 +43,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
 import moe.shizuku.manager.authorization.AuthorizationManager
@@ -103,33 +113,45 @@ fun MiuixAppManagementScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var showBulkAdbLimitedDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        if (!ShizukuStateMachine.isRunning()) {
-            return@LaunchedEffect
+    val runState by remember { ShizukuStateMachine.asFlow() }.collectAsStateWithLifecycle(initialValue = ShizukuStateMachine.get())
+    val serviceRunning = runState == ShizukuStateMachine.State.RUNNING && Shizuku.pingBinder()
+
+    LaunchedEffect(serviceRunning) {
+        if (serviceRunning) {
+            viewModel.load()
+        } else {
+            grantedStates.clear()
         }
-        viewModel.load()
     }
 
     LaunchedEffect(isRefreshing) {
         if (isRefreshing) {
-            viewModel.load()
+            if (ShizukuStateMachine.isRunning() && Shizuku.pingBinder()) {
+                viewModel.load()
+            }
             kotlinx.coroutines.delay(1000)
             isRefreshing = false
         }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (!ShizukuStateMachine.isRunning() || !Shizuku.pingBinder()) return@LifecycleEventEffect
         packagesResource?.data?.forEach { pi ->
             val uid = pi.applicationInfo?.uid ?: return@forEach
-            grantedStates["${pi.packageName}:${pi.applicationInfo?.uid}"] = AuthorizationManager.granted(pi.packageName, uid)
+            grantedStates["${pi.packageName}:$uid"] = runCatching {
+                AuthorizationManager.granted(pi.packageName, uid)
+            }.getOrDefault(false)
         }
     }
 
-    LaunchedEffect(packagesResource) {
+    LaunchedEffect(packagesResource, serviceRunning) {
+        if (!serviceRunning) return@LaunchedEffect
         if (packagesResource?.status == Status.SUCCESS) {
             packagesResource?.data?.forEach { pi ->
                 val uid = pi.applicationInfo?.uid ?: return@forEach
-                grantedStates["${pi.packageName}:${pi.applicationInfo?.uid}"] = AuthorizationManager.granted(pi.packageName, uid)
+                grantedStates["${pi.packageName}:$uid"] = runCatching {
+                    AuthorizationManager.granted(pi.packageName, uid)
+                }.getOrDefault(false)
             }
         }
     }
@@ -156,11 +178,17 @@ fun MiuixAppManagementScreen(
 
     val filteredAndSortedPackages = remember(packages, sortOption, showSystemApps) { filterAndSort("") }
     val onToggle: (PackageInfo, Boolean) -> Unit = { pi, granted ->
-        val uid = pi.applicationInfo?.uid
-        if (uid != null) {
-            if (granted) AuthorizationManager.grant(pi.packageName, uid)
-            else AuthorizationManager.revoke(pi.packageName, uid)
-            grantedStates["${pi.packageName}:${pi.applicationInfo?.uid}"] = granted
+        if (ShizukuStateMachine.isRunning() && Shizuku.pingBinder()) {
+            val uid = pi.applicationInfo?.uid
+            if (uid != null) {
+                try {
+                    if (granted) AuthorizationManager.grant(pi.packageName, uid)
+                    else AuthorizationManager.revoke(pi.packageName, uid)
+                    grantedStates["${pi.packageName}:$uid"] = granted
+                } catch (_: IllegalStateException) {
+                    // Binder disconnected while toggling; ignore cleanly.
+                }
+            }
         }
     }
 
@@ -183,7 +211,17 @@ fun MiuixAppManagementScreen(
                 { scrollBehavior.state.overscrollOffset = it }
             }
             val lazyListState = rememberLazyListState()
-            if (isLoading && filteredAndSortedPackages.isNullOrEmpty() && !isRefreshing) {
+            if (!serviceRunning) {
+                Box(Modifier.fillMaxSize().padding(top = topContentPadding, bottom = bottomContentPadding), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.home_app_management_empty),
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else if (isLoading && filteredAndSortedPackages.isNullOrEmpty() && !isRefreshing) {
                 Box(Modifier.fillMaxSize().padding(top = topContentPadding, bottom = bottomContentPadding), contentAlignment = Alignment.Center) {
                     InfiniteProgressIndicator()
                 }
@@ -214,11 +252,16 @@ fun MiuixAppManagementScreen(
                         overscrollEffect = null,
                     ) {
                         if (!filteredAndSortedPackages.isNullOrEmpty()) item {
-                            val allGranted = filteredAndSortedPackages?.all { pi ->
+                            val allGranted = filteredAndSortedPackages.all { pi ->
                                 val uid = pi.applicationInfo?.uid ?: return@all true
-                                grantedStates["${pi.packageName}:${pi.applicationInfo?.uid}"] ?: AuthorizationManager.granted(pi.packageName, uid)
-                            } ?: false
-                            Card(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth()) {
+                                grantedStates["${pi.packageName}:$uid"] ?: false
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp)
+                                    .fillMaxWidth(),
+                            ) {
                                 BasicComponent(
                                     title = stringResource(R.string.app_management_toggle_all),
                                     endActions = {
@@ -250,25 +293,33 @@ fun MiuixAppManagementScreen(
         }
 
         val searchListState = rememberLazyListState()
+        val searchOverscroll = remember { mutableFloatStateOf(0f) }
         val searchTopInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)
         val horizontalInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
         val searchTopPadding = searchTopInsets.asPaddingValues().calculateTopPadding() +
-            GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2 + 12.dp
+            GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
         val searchBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
         GlassSearchOverlay(
             expanded = searchExpanded,
             onDismissRequest = { onSearchExpandedChange(false) },
+            scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 6.dp,
             label = stringResource(R.string.search_apps),
-            searchIcon = MiuixIcons.Glass.Search,
-            closeIcon = MiuixIcons.Glass.Close,
+            searchIcon = AppSymbols.Search,
+            closeIcon = AppSymbols.Close1,
             topInsets = searchTopInsets,
             horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
             blurEnabled = LocalPageBackdrop.current != null,
             scrollOffset = {
-                if (searchListState.firstVisibleItemIndex > 0) Float.MAX_VALUE
-                else searchListState.firstVisibleItemScrollOffset.toFloat()
+                when {
+                    searchListState.layoutInfo.totalItemsCount == 0 -> 0f
+                    searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                    else -> (searchListState.firstVisibleItemScrollOffset - searchOverscroll.floatValue).coerceAtLeast(0f)
+                }
             },
         ) { query ->
+            LaunchedEffect(query) {
+                searchListState.scrollToItem(0)
+            }
             val results = remember(filteredAndSortedPackages, query) {
                 filteredAndSortedPackages?.filter { pi ->
                     val label = pi.applicationInfo?.loadLabel(context.packageManager)?.toString() ?: pi.packageName
@@ -279,10 +330,13 @@ fun MiuixAppManagementScreen(
                 state = searchListState,
                 modifier = Modifier.fillMaxSize()
                     .windowInsetsPadding(horizontalInsets)
-                    .overScrollVertical(),
+                    .overScrollVertical(onOffsetChanged = { searchOverscroll.floatValue = it }),
                 contentPadding = PaddingValues(top = searchTopPadding, bottom = searchBottomPadding),
                 overscrollEffect = null,
             ) {
+                item {
+                    Spacer(Modifier.height(6.dp))
+                }
                 if (results.isNullOrEmpty()) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -346,19 +400,18 @@ fun MiuixAppItem(
             packageInfo.packageName
         }
     }
-    val iconBitmap = remember(packageInfo) {
-        val size = context.resources.getDimensionPixelSize(R.dimen.default_app_icon_size)
-        appInfo?.let { AppIconCache.getOrLoadBitmap(context, it, userId, size) }
-    }
 
     MiuixAdbLimitedDialog(
         show = showAdbLimitedDialog,
         onDismiss = { showAdbLimitedDialog = false },
     )
 
+    val rootRunning = remember { runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false) }
+
     Card(
         modifier = Modifier
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp)
             .fillMaxWidth(),
         onClick = {
             try {
@@ -375,60 +428,77 @@ fun MiuixAppItem(
             }
         },
         showIndication = true,
-        insideMargin = PaddingValues(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+        insideMargin = PaddingValues(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 应用图标
-            Box(
+            MiuixAppIcon(
+                applicationInfo = appInfo,
+                userId = userId,
+                contentDescription = label.toString(),
                 modifier = Modifier
                     .padding(end = 10.dp)
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            ) {
-                if (iconBitmap != null) {
-                    Image(
-                        bitmap = iconBitmap.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+                    .size(48.dp),
+            )
 
-            // 应用信息
             Column(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
                     text = label.toString(),
-                    modifier = Modifier,
+                    modifier = Modifier.basicMarquee(),
                     fontWeight = FontWeight(550),
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
                 )
                 Text(
                     text = packageInfo.packageName,
-                    modifier = Modifier,
+                    modifier = Modifier.basicMarquee(),
                     fontSize = 12.sp,
                     fontWeight = FontWeight(550),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
                 )
-                if (requiresRoot) {
-                    Text(
-                        text = stringResource(R.string.app_management_item_summary_requires_root),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.error,
-                    )
-                }
             }
 
-            // 开关
+            if (requiresRoot || isOtherUser) {
+                Column(
+                    modifier = Modifier.padding(start = 12.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (requiresRoot) {
+                        MiuixStatusTag(
+                            label = "ROOT",
+                            backgroundColor = if (rootRunning) {
+                                MiuixTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
+                            } else {
+                                MiuixTheme.colorScheme.errorContainer
+                            },
+                            contentColor = if (rootRunning) {
+                                MiuixTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                            } else {
+                                MiuixTheme.colorScheme.error
+                            },
+                        )
+                    }
+                    if (isOtherUser) {
+                        MiuixStatusTag(
+                            label = "USER $userId",
+                            backgroundColor = MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f),
+                            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
+
             Switch(
+                modifier = Modifier.padding(start = if (requiresRoot || isOtherUser) 12.dp else 0.dp),
                 checked = isGranted,
                 onCheckedChange = { granted ->
                     try {
@@ -446,6 +516,84 @@ fun MiuixAppItem(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun MiuixAppIcon(
+    applicationInfo: ApplicationInfo?,
+    userId: Int,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    if (applicationInfo == null) {
+        MiuixAppIconPlaceholder(modifier)
+        return
+    }
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val targetSizePx = remember(density) { with(density) { 48.dp.roundToPx() } }
+    val iconKey = remember(applicationInfo.uid, applicationInfo.packageName, applicationInfo.sourceDir, targetSizePx) {
+        Triple(applicationInfo.uid, applicationInfo.packageName, targetSizePx)
+    }
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, iconKey) {
+        value = withContext(AppIconCache.dispatcher()) {
+            runCatching { AppIconCache.getOrLoadBitmap(context, applicationInfo, userId, targetSizePx) }.getOrNull()
+        }
+    }
+
+    Box(modifier = modifier) {
+        Crossfade(
+            targetState = bitmap,
+            animationSpec = tween(durationMillis = 150),
+            label = "AppIconFade",
+        ) { loaded ->
+            if (loaded != null) {
+                val imageBitmap = remember(loaded) { loaded.asImageBitmap() }
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                MiuixAppIconPlaceholder(Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixAppIconPlaceholder(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MiuixTheme.colorScheme.secondaryContainer),
+    )
+}
+
+@Composable
+private fun MiuixStatusTag(
+    label: String,
+    backgroundColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.background(
+            color = backgroundColor,
+            shape = RoundedCornerShape(6.dp),
+        ),
+    ) {
+        Text(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            text = label,
+            color = contentColor,
+            fontSize = 9.sp,
+            fontWeight = FontWeight(750),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

@@ -6,11 +6,15 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.annotation.RequiresApi
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.method.LinkMovementMethod
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +27,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,7 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,12 +49,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.foundation.layout.offset
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,20 +64,29 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.compose.components.miuix.LocalPageBackdrop
-import moe.shizuku.manager.compose.theme.serviceStatusPalette
 import moe.shizuku.manager.adb.AdbKey
 import moe.shizuku.manager.adb.AdbMdns
 import moe.shizuku.manager.adb.AdbPairingClient
 import moe.shizuku.manager.adb.PreferenceAdbKeyStore
+import moe.shizuku.manager.adb.StartWirelessAdbHelper
+import moe.shizuku.manager.compose.components.miuix.AppSymbols
+import moe.shizuku.manager.compose.components.miuix.LocalPageBackdrop
+import moe.shizuku.manager.compose.theme.HomeActionKind
+import moe.shizuku.manager.compose.theme.homeActionPalette
+import moe.shizuku.manager.compose.theme.serviceStatusPalette
 import moe.shizuku.manager.ktx.toHtml
 import moe.shizuku.manager.model.ServiceStatus
 import moe.shizuku.manager.utils.CustomTabsHelper
@@ -83,28 +99,34 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuApiConstants
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import androidx.compose.foundation.layout.width
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonLocation
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private enum class LaunchChannel { Wireless, Root, Adb }
 
 @Composable
 fun MiuixHomeScreen(
@@ -114,7 +136,7 @@ fun MiuixHomeScreen(
     onNavigateToShellTutorial: () -> Unit,
     onNavigateToAdbPairingTutorial: () -> Unit,
     onNavigateToApps: () -> Unit = {},
-    scrollBehavior: top.yukonga.miuix.kmp.basic.ScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     scaffoldPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val context = LocalContext.current
@@ -131,6 +153,62 @@ fun MiuixHomeScreen(
     val isRoot = status.uid == 0
     val adbPermission = status.permission
     val isPrimaryUser = UserHandleCompat.myUserId() == 0
+    val pending = runState == ShizukuStateMachine.State.STARTING || runState == ShizukuStateMachine.State.STOPPING
+
+    val wirelessAvailable = remember {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
+            EnvironmentUtils.isTelevision() ||
+            EnvironmentUtils.getAdbTcpPort() > 0
+    }
+    val rootAvailable = remember { EnvironmentUtils.isRooted() }
+    val availableChannels = remember(wirelessAvailable, rootAvailable) {
+        buildList {
+            if (wirelessAvailable) add(LaunchChannel.Wireless)
+            if (rootAvailable) add(LaunchChannel.Root)
+            add(LaunchChannel.Adb)
+        }
+    }
+    val defaultChannelIndex = remember(availableChannels) {
+        val lastMode = ShizukuSettings.getLastLaunchMode()
+        val preferred = when {
+            lastMode == ShizukuSettings.LaunchMethod.ROOT && rootAvailable -> LaunchChannel.Root
+            wirelessAvailable -> LaunchChannel.Wireless
+            else -> availableChannels.first()
+        }
+        availableChannels.indexOf(preferred).coerceAtLeast(0)
+    }
+    var selectedChannelIndex by rememberSaveable { mutableIntStateOf(defaultChannelIndex) }
+    val safeChannelIndex = selectedChannelIndex.coerceIn(0, availableChannels.lastIndex)
+    val selectedChannel = availableChannels[safeChannelIndex]
+
+    var watchdogEnabled by remember { mutableStateOf(ShizukuSettings.isWatchdogRunning()) }
+    var batteryOptPending by remember { mutableStateOf(false) }
+    var batteryOptNewValue by remember { mutableStateOf(false) }
+    val batteryOptLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (batteryOptPending) {
+            batteryOptPending = false
+            if (SettingsHelper.isIgnoringBatteryOptimizations(context)) {
+                ShizukuSettings.setWatchdog(context, batteryOptNewValue)
+                watchdogEnabled = batteryOptNewValue
+            }
+        }
+    }
+    val onToggleWatchdog: (Boolean) -> Unit = { newValue ->
+        if (!newValue || SettingsHelper.isIgnoringBatteryOptimizations(context) || EnvironmentUtils.isTelevision()) {
+            ShizukuSettings.setWatchdog(context, newValue)
+            watchdogEnabled = newValue
+        } else {
+            batteryOptNewValue = true
+            batteryOptPending = true
+            SettingsHelper.requestIgnoreBatteryOptimizations(context, batteryOptLauncher)
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        watchdogEnabled = ShizukuSettings.isWatchdogRunning()
+    }
 
     var showAboutDialog by remember { mutableStateOf(false) }
     var showStopDialog by remember { mutableStateOf(false) }
@@ -155,6 +233,17 @@ fun MiuixHomeScreen(
         }
     }
 
+    val startWireless = {
+        StartWirelessAdbHelper.start(
+            context = context,
+            scope = scope,
+            onNavigateToStarter = onNavigateToStarter,
+            onShowAdbDiscovery = { showAdbDiscoveryDialog = true },
+            onShowWadbNotEnabled = { showWadbNotEnabledDialog = true },
+            onShowUsbDebuggingNotEnabled = { showUsbDebuggingNotEnabledDialog = true },
+        )
+    }
+
     MiuixAboutDialog(show = showAboutDialog, onDismiss = { showAboutDialog = false })
     MiuixStopShizukuDialog(
         show = showStopDialog,
@@ -166,9 +255,7 @@ fun MiuixHomeScreen(
     )
     MiuixAutomationBottomSheet(
         show = showAutomationSheet,
-        onDismiss = {
-            showAutomationSheet = false
-        },
+        onDismiss = { showAutomationSheet = false },
         onReopen = { showAutomationSheet = true },
     )
     MiuixAdbCommandDialog(show = showAdbCommandDialog, onDismiss = { showAdbCommandDialog = false })
@@ -211,23 +298,48 @@ fun MiuixHomeScreen(
             start = 12.dp,
             top = scaffoldPadding.calculateTopPadding() + 8.dp,
             end = 12.dp,
-            bottom = scaffoldPadding.calculateBottomPadding() + 8.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         overscrollEffect = null,
     ) {
         item {
             MiuixServerStatusCard(
                 status = status,
                 runState = runState,
-                grantedCount = grantedCount,
-                onGrantedClick = onNavigateToApps
             )
         }
 
-        if (adbPermission) {
+        if (isRunning) {
             item {
-                MiuixTerminalCard(onClick = onNavigateToShellTutorial)
+                MiuixMetricsRow(
+                    status = status,
+                    grantedCount = grantedCount,
+                    onGrantedClick = onNavigateToApps,
+                )
+            }
+        }
+
+        if (isRunning || isPrimaryUser) {
+            item {
+                MiuixActionBar(
+                    isRunning = isRunning,
+                    isRoot = isRoot,
+                    pending = pending,
+                    selectedChannel = selectedChannel,
+                    onStop = { showStopDialog = true },
+                    onRestart = {
+                        if (isRoot) onNavigateToStarter(true, 0)
+                        else startWireless()
+                    },
+                    onStartSelected = {
+                        when (selectedChannel) {
+                            LaunchChannel.Wireless -> startWireless()
+                            LaunchChannel.Root -> onNavigateToStarter(true, 0)
+                            LaunchChannel.Adb -> showAdbCommandDialog = true
+                        }
+                    },
+                )
             }
         }
 
@@ -238,31 +350,46 @@ fun MiuixHomeScreen(
         }
 
         if (isPrimaryUser) {
-            val rootRestart = isRunning && isRoot
-            if (EnvironmentUtils.isRooted()) {
-                item {
-                    MiuixStartRootCard(
-                        isRestart = rootRestart,
-                        onClick = { onNavigateToStarter(true, 0) },
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SmallTitle(
+                        text = stringResource(R.string.home_section_start_methods),
+                        insideMargin = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 6.dp),
                     )
-                }
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ||
-                EnvironmentUtils.isTelevision() ||
-                EnvironmentUtils.getAdbTcpPort() > 0
-            ) {
-                item {
-                    MiuixStartWirelessAdbCard(
-                        onStartWadb = {
-                            StartWirelessAdbHelper.start(
-                                context = context,
-                                scope = scope,
-                                onNavigateToStarter = onNavigateToStarter,
-                                onShowWadbNotEnabled = { showWadbNotEnabledDialog = true },
-                                onShowUsbDebuggingNotEnabled = { showUsbDebuggingNotEnabledDialog = true },
+                    val tabLabels = availableChannels.map { channel ->
+                        when (channel) {
+                            LaunchChannel.Wireless -> stringResource(R.string.home_start_method_wireless)
+                            LaunchChannel.Root -> stringResource(R.string.home_start_method_root)
+                            LaunchChannel.Adb -> stringResource(R.string.home_start_method_adb)
+                        }
+                    }
+                    val backdrop = LocalPageBackdrop.current
+                    if (tabLabels.size > 1) {
+                        if (backdrop != null) {
+                            GlassSegmentedTabRow(
+                                tabs = tabLabels,
+                                selectedIndex = safeChannelIndex,
+                                onSelect = { selectedChannelIndex = it },
+                                backdrop = backdrop,
+                                surfaceAlpha = 0f,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                        },
+                        } else {
+                            TabRow(
+                                tabs = tabLabels,
+                                selectedTabIndex = safeChannelIndex,
+                                onTabSelected = { selectedChannelIndex = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    MiuixStartMethodCard(
+                        channel = selectedChannel,
+                        isRunning = isRunning,
+                        isRootRunning = isRunning && isRoot,
+                        watchdogEnabled = watchdogEnabled,
+                        onToggleWatchdog = onToggleWatchdog,
                         onPair = {
                             if (EnvironmentUtils.isTelevision()) {
                                 showAccessibilityDialog = true
@@ -275,90 +402,89 @@ fun MiuixHomeScreen(
                         onViewGuide = {
                             CustomTabsHelper.launchUrlOrCopy(context, Helps.ADB_ANDROID11.get())
                         },
+                        onStartRoot = { onNavigateToStarter(true, 0) },
+                        onOpenSui = { CustomTabsHelper.launchUrlOrCopy(context, Helps.SUI.get()) },
+                        onViewAdbCommand = { showAdbCommandDialog = true },
+                        onOpenAdbHelp = { CustomTabsHelper.launchUrlOrCopy(context, Helps.ADB.get()) },
                     )
                 }
             }
+        }
 
-            item {
-                MiuixStartAdbCard(onClick = { showAdbCommandDialog = true })
+        item {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SmallTitle(
+                    text = stringResource(R.string.home_section_utilities),
+                    insideMargin = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 6.dp),
+                )
+                MiuixUtilitiesCard(
+                    showTerminal = adbPermission,
+                    onOpenTerminal = onNavigateToShellTutorial,
+                    onOpenAutomation = { showAutomationSheet = true },
+                    onOpenDeveloperGuide = { CustomTabsHelper.launchUrlOrCopy(context, Helps.DEVELOPER.get()) },
+                )
             }
-        }
-
-        item {
-            MiuixAutomationCard(onClick = { showAutomationSheet = true })
-        }
-
-        item {
-            MiuixLearnMoreCard()
         }
     }
 }
 
-// --- Cards ---
+// --- Home Sections ---
 
 @Composable
 private fun MiuixServerStatusCard(
     status: ServiceStatus,
     runState: ShizukuStateMachine.State,
-    grantedCount: Int,
-    onGrantedClick: () -> Unit,
 ) {
     val isRunning = status.isRunning
     val isRoot = status.uid == 0
     val user = if (isRoot) "root" else "adb"
-
     val latestApiVersion = Shizuku.getLatestServiceVersion()
     val latestPatchVersion = ShizukuApiConstants.SERVER_PATCH_VERSION
     val hasUpdate = isRunning && (status.apiVersion != latestApiVersion || status.patchVersion != latestPatchVersion)
-
     val pending = runState == ShizukuStateMachine.State.STARTING || runState == ShizukuStateMachine.State.STOPPING
     val palette = serviceStatusPalette(running = isRunning, pending = pending)
 
-    Column(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        colors = CardDefaults.defaultColors(color = palette.container),
+        insideMargin = PaddingValues(0.dp),
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.defaultColors(color = palette.container),
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 148.dp)) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .offset(50.dp, 38.dp),
-                    contentAlignment = Alignment.BottomEnd
-                ) {
-                    Icon(
-                        modifier = Modifier.size(170.dp),
-                        imageVector = if (isRunning) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
-                        tint = palette.symbol,
-                        contentDescription = null
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(all = 16.dp)
-                ) {
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = when (runState) {
-                            ShizukuStateMachine.State.STARTING -> stringResource(R.string.notification_service_starting)
-                            ShizukuStateMachine.State.STOPPING -> stringResource(R.string.home_status_stopping)
-                            else -> stringResource(
-                                if (isRunning) R.string.home_status_service_is_running else R.string.home_status_service_not_running,
-                                stringResource(R.string.app_name),
-                            )
-                        },
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.content
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    if (isRunning) {
-                        val versionText = if (hasUpdate) {
+        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .offset(x = 20.dp, y = 30.dp),
+                contentAlignment = Alignment.BottomEnd,
+            ) {
+                Icon(
+                    modifier = Modifier.size(110.dp),
+                    imageVector = if (isRunning) Icons.Rounded.CheckCircleOutline else Icons.Rounded.ErrorOutline,
+                    tint = palette.symbol.copy(alpha = 0.9f),
+                    contentDescription = null,
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = when (runState) {
+                        ShizukuStateMachine.State.STARTING -> stringResource(R.string.home_status_starting_short)
+                        ShizukuStateMachine.State.STOPPING -> stringResource(R.string.home_status_stopping_short)
+                        else -> stringResource(
+                            if (isRunning) R.string.home_status_running_short else R.string.home_status_stopped_short,
+                        )
+                    },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.content,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (isRunning) {
+                        if (hasUpdate) {
                             stringResource(
                                 R.string.home_status_service_version_update_plain,
                                 user,
@@ -372,42 +498,13 @@ private fun MiuixServerStatusCard(
                                 "${status.apiVersion}.${status.patchVersion}",
                             )
                         }
-                        Text(
-                            modifier = Modifier.fillMaxWidth(),
-                            text = versionText,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.content.copy(alpha = 0.8f),
-                        )
                     } else {
-                        Text(
-                            text = stringResource(R.string.home_status_choose_start_method),
-                            style = MiuixTheme.textStyles.body2,
-                            color = palette.content.copy(alpha = 0.8f),
-                        )
-                    }
-                    Spacer(Modifier.height(36.dp))
-                }
-            }
-        }
-
-        if (isRunning) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MiuixStatCard(
-                    modifier = Modifier.weight(1f),
-                    title = stringResource(R.string.home_app_management_title),
-                    value = grantedCount.toString(),
-                    onClick = onGrantedClick
-                )
-                MiuixStatCard(
-                    modifier = Modifier.weight(1f),
-                    title = "API",
-                    value = "${status.apiVersion}.${status.patchVersion}",
-                    onClick = null
+                        stringResource(R.string.home_status_choose_start_method)
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.content.copy(alpha = 0.78f),
+                    modifier = Modifier.padding(end = 68.dp),
                 )
             }
         }
@@ -415,232 +512,308 @@ private fun MiuixServerStatusCard(
 }
 
 @Composable
-private fun MiuixStatCard(
+private fun MiuixMetricsRow(
+    status: ServiceStatus,
+    grantedCount: Int,
+    onGrantedClick: () -> Unit,
+) {
+    val tcpPort = remember(status.isRunning, status.uid) { EnvironmentUtils.getAdbTcpPort() }
+    val channelLabel = when {
+        status.uid == 0 -> stringResource(R.string.home_channel_root)
+        tcpPort > 0 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> stringResource(R.string.home_channel_wireless)
+        else -> stringResource(R.string.home_channel_adb)
+    }
+    val thirdTitle = if (tcpPort > 0) stringResource(R.string.home_metric_port) else "API"
+    val thirdValue = if (tcpPort > 0) tcpPort.toString() else "${status.apiVersion}.${status.patchVersion}"
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        MiuixMetricCard(
+            modifier = Modifier.weight(1f),
+            title = stringResource(R.string.home_metric_authorized),
+            value = grantedCount.toString(),
+            showChevron = true,
+            onClick = onGrantedClick,
+        )
+        MiuixMetricCard(
+            modifier = Modifier.weight(1f),
+            title = stringResource(R.string.home_metric_channel),
+            value = channelLabel,
+            showChevron = false,
+            onClick = null,
+        )
+        MiuixMetricCard(
+            modifier = Modifier.weight(1f),
+            title = thirdTitle,
+            value = thirdValue,
+            showChevron = false,
+            onClick = null,
+        )
+    }
+}
+
+@Composable
+private fun MiuixMetricCard(
     modifier: Modifier = Modifier,
     title: String,
     value: String,
-    onClick: (() -> Unit)?
+    showChevron: Boolean,
+    onClick: (() -> Unit)?,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
-        insideMargin = PaddingValues(16.dp),
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         onClick = onClick,
         showIndication = onClick != null,
-        pressFeedbackType = if (onClick != null) PressFeedbackType.Tilt else PressFeedbackType.None
+        pressFeedbackType = if (onClick != null) PressFeedbackType.Tilt else PressFeedbackType.None,
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
             Text(
-                modifier = Modifier.fillMaxWidth(),
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            if (showChevron) {
+                Icon(
+                    imageVector = AppSymbols.ChevronForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun MiuixActionBar(
+    isRunning: Boolean,
+    isRoot: Boolean,
+    pending: Boolean,
+    selectedChannel: LaunchChannel,
+    onStop: () -> Unit,
+    onRestart: () -> Unit,
+    onStartSelected: () -> Unit,
+) {
+    if (isRunning) {
+        val stopPalette = homeActionPalette(HomeActionKind.Stop)
+        val restartPalette = homeActionPalette(HomeActionKind.Restart)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(
+                onClick = onStop,
+                enabled = !pending,
+                cornerRadius = 16.dp,
+                minHeight = 46.dp,
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    color = stopPalette.container,
+                    contentColor = stopPalette.content,
+                ),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = AppSymbols.Power,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.action_stop),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = stopPalette.content,
+                )
+            }
+            IconButton(
+                onClick = onRestart,
+                enabled = !pending,
+                backgroundColor = restartPalette.container,
+                cornerRadius = 23.dp,
+                minWidth = 46.dp,
+                minHeight = 46.dp,
+            ) {
+                Icon(
+                    imageVector = AppSymbols.Refresh,
+                    contentDescription = stringResource(
+                        if (isRoot) R.string.home_root_button_restart else R.string.home_restart_service,
+                    ),
+                    tint = restartPalette.content,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    } else {
+        val (labelRes, icon) = when (selectedChannel) {
+            LaunchChannel.Wireless -> R.string.home_start_via_wireless to AppSymbols.Wlan
+            LaunchChannel.Root -> R.string.home_start_via_root to null
+            LaunchChannel.Adb -> R.string.home_adb_button_view_command to null
+        }
+        Button(
+            onClick = onStartSelected,
+            enabled = !pending,
+            cornerRadius = 16.dp,
+            minHeight = 46.dp,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Icon(
+                    painter = painterResource(
+                        if (selectedChannel == LaunchChannel.Root) R.drawable.ic_root_24dp
+                        else R.drawable.ic_code_24dp,
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
             Text(
-                modifier = Modifier.fillMaxWidth(),
-                text = value,
-                fontSize = 26.sp,
+                text = stringResource(labelRes),
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
             )
         }
     }
 }
 
-
-
 @Composable
-private fun MiuixTerminalCard(onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_terminal_title),
-            summary = stringResource(R.string.home_terminal_description),
-            endActions = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_terminal_24),
-                    modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    contentDescription = null,
-                )
-            },
-            onClick = onClick,
-        )
-    }
+private fun RowLeadingIcon(
+    imageVector: ImageVector,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+) {
+    Icon(
+        imageVector = imageVector,
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier
+            .padding(end = 14.dp)
+            .size(22.dp),
+    )
 }
 
 @Composable
-private fun MiuixStartRootCard(isRestart: Boolean, onClick: () -> Unit) {
-    val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_root_title),
-            summary = stringResource(R.string.home_root_description, "Sui", "Sui"),
-            endActions = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_root_24dp),
-                    modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    contentDescription = null,
-                )
-            },
-            bottomAction = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onClick,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (isRestart) R.drawable.ic_server_restart
-                                else R.drawable.ic_server_start_24dp
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(
-                                if (isRestart) R.string.home_root_button_restart
-                                else R.string.home_root_button_start
-                            ),
-                        )
-                    }
-                    TextButton(
-                        text = "Sui",
-                        onClick = { CustomTabsHelper.launchUrlOrCopy(context, Helps.SUI.get()) },
-                    )
-                }
-            },
-        )
-    }
+private fun RowLeadingDrawable(
+    resId: Int,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+) {
+    Icon(
+        painter = painterResource(resId),
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier
+            .padding(end = 14.dp)
+            .size(22.dp),
+    )
 }
 
 @Composable
-private fun MiuixStartWirelessAdbCard(
-    onStartWadb: () -> Unit,
+private fun MiuixStartMethodCard(
+    channel: LaunchChannel,
+    isRunning: Boolean,
+    isRootRunning: Boolean,
+    watchdogEnabled: Boolean,
+    onToggleWatchdog: (Boolean) -> Unit,
     onPair: () -> Unit,
     onViewGuide: () -> Unit,
+    onStartRoot: () -> Unit,
+    onOpenSui: () -> Unit,
+    onViewAdbCommand: () -> Unit,
+    onOpenAdbHelp: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_wireless_adb_title),
-            summary = stringResource(R.string.home_wireless_adb_description_plain),
-            endActions = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_wadb_24),
-                    modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    contentDescription = null,
-                )
-            },
-            bottomAction = {
-                Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onStartWadb,
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_server_start_24dp),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.start))
-                        }
-                        if (EnvironmentUtils.isTlsSupported()) {
-                            Button(
-                                onClick = onPair,
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_baseline_link_24),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.adb_pairing))
-                            }
-                        }
-                    }
-                    if (EnvironmentUtils.isTlsSupported()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(onClick = onViewGuide) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_outline_open_in_new_24),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.home_wireless_adb_view_guide_button))
-                        }
-                    }
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun MiuixStartAdbCard(onClick: () -> Unit) {
-    val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_adb_title),
-            summary = stringResource(R.string.home_adb_description_plain, Helps.ADB.get()),
-            endActions = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_adb_24dp),
-                    modifier = Modifier.size(24.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    contentDescription = null,
-                )
-            },
-            bottomAction = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onClick,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_code_24dp),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.home_adb_button_view_command))
-                    }
-                    Button(onClick = { CustomTabsHelper.launchUrlOrCopy(context, Helps.ADB.get()) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_outline_open_in_new_24),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.home_adb_button_view_help))
-                    }
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun MiuixAutomationCard(onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_automation_title),
-            summary = stringResource(R.string.home_automation_description),
-                endActions = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_integration_instructions_24),
-                        modifier = Modifier.size(24.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        contentDescription = null,
+        when (channel) {
+            LaunchChannel.Wireless -> {
+                if (EnvironmentUtils.isTlsSupported() || EnvironmentUtils.isTelevision()) {
+                    ArrowPreference(
+                        title = stringResource(R.string.home_pair_wireless_title),
+                        summary = stringResource(R.string.home_pair_wireless_summary),
+                        startAction = { RowLeadingIcon(AppSymbols.Link) },
+                        onClick = onPair,
                     )
-                },
-            onClick = onClick,
-        )
+                }
+                SwitchPreference(
+                    checked = watchdogEnabled,
+                    onCheckedChange = onToggleWatchdog,
+                    title = stringResource(R.string.settings_watchdog),
+                    summary = stringResource(R.string.settings_watchdog_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Security2) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.home_wireless_adb_view_guide_button),
+                    summary = stringResource(R.string.home_wireless_guide_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Compass) },
+                    onClick = onViewGuide,
+                )
+            }
+            LaunchChannel.Root -> {
+                ArrowPreference(
+                    title = stringResource(
+                        if (isRootRunning) R.string.home_restart_service
+                        else if (isRunning) R.string.home_start_via_root
+                        else R.string.home_root_button_start,
+                    ),
+                    summary = stringResource(R.string.home_root_title),
+                    startAction = { RowLeadingDrawable(R.drawable.ic_root_24dp) },
+                    onClick = onStartRoot,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.home_learn_sui_title),
+                    summary = stringResource(R.string.home_learn_sui_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Info) },
+                    onClick = onOpenSui,
+                )
+                SwitchPreference(
+                    checked = watchdogEnabled,
+                    onCheckedChange = onToggleWatchdog,
+                    title = stringResource(R.string.settings_watchdog),
+                    summary = stringResource(R.string.settings_watchdog_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Security2) },
+                )
+            }
+            LaunchChannel.Adb -> {
+                ArrowPreference(
+                    title = stringResource(R.string.home_adb_button_view_command),
+                    summary = stringResource(R.string.home_adb_command_summary),
+                    startAction = { RowLeadingDrawable(R.drawable.ic_code_24dp) },
+                    onClick = onViewAdbCommand,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.home_adb_button_view_help),
+                    summary = stringResource(R.string.home_adb_help_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Book) },
+                    onClick = onOpenAdbHelp,
+                )
+            }
+        }
     }
 }
 
@@ -648,43 +821,52 @@ private fun MiuixAutomationCard(onClick: () -> Unit) {
 private fun MiuixAdbPermissionLimitedCard() {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
-            title = stringResource(R.string.home_adb_is_limited_title),
-            summary = stringResource(R.string.home_adb_is_limited_description),
-                endActions = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_warning_24),
-                        modifier = Modifier.size(24.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        contentDescription = null,
-                    )
-                },
+        ArrowPreference(
+            title = stringResource(R.string.home_adb_is_limited_short_title),
+            summary = stringResource(R.string.home_adb_is_limited_short_summary),
+            startAction = {
+                RowLeadingDrawable(
+                    resId = R.drawable.ic_warning_24,
+                    tint = MiuixTheme.colorScheme.error,
+                )
+            },
             onClick = { CustomTabsHelper.launchUrlOrCopy(context, Helps.ADB.get()) },
         )
     }
 }
 
 @Composable
-private fun MiuixLearnMoreCard() {
-    val context = LocalContext.current
+private fun MiuixUtilitiesCard(
+    showTerminal: Boolean,
+    onOpenTerminal: () -> Unit,
+    onOpenAutomation: () -> Unit,
+    onOpenDeveloperGuide: () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        BasicComponent(
+        if (showTerminal) {
+            ArrowPreference(
+                title = stringResource(R.string.home_terminal_short_title),
+                summary = stringResource(R.string.home_terminal_description),
+                startAction = { RowLeadingDrawable(R.drawable.ic_terminal_24) },
+                onClick = onOpenTerminal,
+            )
+        }
+        ArrowPreference(
+            title = stringResource(R.string.home_automation_short_title),
+            summary = stringResource(R.string.home_automation_short_summary),
+            startAction = { RowLeadingDrawable(R.drawable.ic_integration_instructions_24) },
+            onClick = onOpenAutomation,
+        )
+        ArrowPreference(
             title = stringResource(R.string.home_learn_more_title),
             summary = stringResource(R.string.home_learn_more_description),
-                endActions = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_learn_more_24dp),
-                        modifier = Modifier.size(24.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        contentDescription = null,
-                    )
-                },
-            onClick = { CustomTabsHelper.launchUrlOrCopy(context, Helps.DEVELOPER.get()) },
+            startAction = { RowLeadingIcon(AppSymbols.Book) },
+            onClick = onOpenDeveloperGuide,
         )
     }
 }
 
-// --- Dialogs ---
+// --- Dialogs & Sheets ---
 
 @Composable
 private fun MiuixAboutDialog(show: Boolean, onDismiss: () -> Unit) {
@@ -707,7 +889,7 @@ private fun MiuixAboutDialog(show: Boolean, onDismiss: () -> Unit) {
                         setTextColor(textColor)
                         text = ctx.getString(
                             R.string.about_view_source_code,
-                            "<b><a href=\"https://github.com/RikkaApps/Shizuku\">GitHub</a></b>"
+                            "<b><a href=\"https://github.com/RikkaApps/Shizuku\">GitHub</a></b>",
                         ).toHtml()
                     }
                 },
@@ -722,7 +904,7 @@ private fun MiuixAboutDialog(show: Boolean, onDismiss: () -> Unit) {
             Spacer(modifier = Modifier.height(16.dp))
             GlassDialogButton(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.about_dialog_button_close), style = MiuixTheme.textStyles.button) }
         }
     }
@@ -744,12 +926,10 @@ private fun MiuixStopShizukuDialog(show: Boolean, onDismiss: () -> Unit, onConfi
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 GlassDialogButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button) }
                 Spacer(modifier = Modifier.width(20.dp))
                 GlassDialogButton(
@@ -758,7 +938,7 @@ private fun MiuixStopShizukuDialog(show: Boolean, onDismiss: () -> Unit, onConfi
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
+                    role = GlassDialogButtonRole.Destructive,
                 ) { Text(stringResource(android.R.string.ok), style = MiuixTheme.textStyles.button) }
             }
         }
@@ -785,21 +965,15 @@ private fun MiuixAdbCommandDialog(show: Boolean, onDismiss: () -> Unit) {
                 fontFamily = FontFamily.Monospace,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 GlassDialogButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button) }
                 Spacer(modifier = Modifier.width(20.dp))
                 GlassDialogButton(
                     onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("shizuku_command", command))
-                        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                            Toast.makeText(context, context.getString(R.string.toast_copied_to_clipboard), Toast.LENGTH_SHORT).show()
-                        }
+                        copyTextWithToast(context, "shizuku_command", command)
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
@@ -818,131 +992,121 @@ private fun MiuixAutomationBottomSheet(
 ) {
     val context = LocalContext.current
     var authToken by remember { mutableStateOf(ShizukuSettings.getAuthToken()) }
-    var selectedAction by remember { mutableIntStateOf(0) }
+    var selectedAction by rememberSaveable { mutableIntStateOf(0) }
     var showRegenerateDialog by remember { mutableStateOf(false) }
-    var reopenSheetAfterDialog by remember { mutableStateOf(false) }
+    var openRegenerateAfterDismiss by remember { mutableStateOf(false) }
     val startAction = "${BuildConfig.APPLICATION_ID}.START"
     val stopAction = "${BuildConfig.APPLICATION_ID}.STOP"
     val currentAction = if (selectedAction == 0) startAction else stopAction
+    val extrasValue = "auth_token=$authToken"
+    val targetValue = stringResource(R.string.home_automation_target_broadcast)
 
     GlassBottomSheet(
         show = show,
         onDismissRequest = onDismiss,
         onDismissFinished = {
-            if (reopenSheetAfterDialog) {
-                reopenSheetAfterDialog = false
+            if (openRegenerateAfterDismiss) {
+                openRegenerateAfterDismiss = false
                 showRegenerateDialog = true
             }
         },
         backdrop = LocalPageBackdrop.current,
         renderInRootScaffold = true,
+        sheetMaxWidth = Dp.Unspecified,
+        outsideMargin = DpSize(0.dp, 0.dp),
+        progressiveBlur = true,
         title = stringResource(R.string.home_automation_bottom_sheet_intents),
-    ) {
-        Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.home_automation_bottom_sheet_label_action),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        endAction = {
+            GlassIconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = AppSymbols.Close1,
+                    contentDescription = stringResource(R.string.about_dialog_button_close),
+                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(modifier = Modifier.height(4.dp))
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(top = innerPadding.calculateTopPadding(), bottom = 16.dp)
+                .navigationBarsPadding(),
+        ) {
+            Text(
+                text = stringResource(R.string.home_automation_description),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+
+            SmallTitle(
+                text = stringResource(R.string.home_automation_section_action),
+                insideMargin = PaddingValues(start = 4.dp, top = 16.dp, end = 4.dp, bottom = 6.dp),
+            )
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                RadioButtonPreference(
+                    title = stringResource(R.string.home_automation_action_start_title),
+                    summary = startAction,
                     selected = selectedAction == 0,
                     onClick = { selectedAction = 0 },
+                    radioButtonLocation = RadioButtonLocation.End,
                 )
-                Text(
-                    text = startAction,
-                    style = MiuixTheme.textStyles.body2,
-                    modifier = Modifier
-                        .clickable { selectedAction = 0 }
-                        .weight(1f),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
+                RadioButtonPreference(
+                    title = stringResource(R.string.home_automation_action_stop_title),
+                    summary = stopAction,
                     selected = selectedAction == 1,
                     onClick = { selectedAction = 1 },
-                )
-                Text(
-                    text = stopAction,
-                    style = MiuixTheme.textStyles.body2,
-                    modifier = Modifier
-                        .clickable { selectedAction = 1 }
-                        .weight(1f),
+                    radioButtonLocation = RadioButtonLocation.End,
                 )
             }
 
-            MiuixAutomationIntentRow(
-                label = stringResource(R.string.home_automation_bottom_sheet_label_action),
-                value = currentAction,
+            SmallTitle(
+                text = stringResource(R.string.home_automation_section_params),
+                insideMargin = PaddingValues(start = 4.dp, top = 16.dp, end = 4.dp, bottom = 6.dp),
             )
-
-            MiuixAutomationIntentRow(
-                label = stringResource(R.string.home_automation_bottom_sheet_label_package),
-                value = context.packageName,
-            )
-
-            MiuixAutomationIntentRow(
-                label = stringResource(R.string.home_automation_bottom_sheet_label_target),
-                value = "Broadcast Receiver",
-            )
-
-            Column {
-                Text(
-                    text = stringResource(R.string.home_automation_bottom_sheet_label_extras),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                MiuixAutomationCopyRow(
+                    label = stringResource(R.string.home_automation_bottom_sheet_label_action),
+                    value = currentAction,
+                    monospace = true,
+                    onCopy = { copyTextWithToast(context, "shizuku_action", currentAction) },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "auth_token=$authToken",
-                        style = MiuixTheme.textStyles.body2,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("shizuku_auth_token", authToken))
-                                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                                    Toast.makeText(context, context.getString(R.string.toast_copied_to_clipboard), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                            .padding(vertical = 4.dp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    IconButton(
-                        onClick = {
-                            reopenSheetAfterDialog = true
-                            onDismiss()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = MiuixIcons.Refresh,
-                            contentDescription = stringResource(R.string.home_automation_regenerate_token),
-                        )
-                    }
-                }
+                MiuixAutomationCopyRow(
+                    label = stringResource(R.string.home_automation_bottom_sheet_label_package),
+                    value = context.packageName,
+                    monospace = true,
+                    onCopy = { copyTextWithToast(context, "shizuku_package", context.packageName) },
+                )
+                MiuixAutomationCopyRow(
+                    label = stringResource(R.string.home_automation_bottom_sheet_label_target),
+                    value = targetValue,
+                    monospace = false,
+                    onCopy = { copyTextWithToast(context, "shizuku_target", "Broadcast Receiver") },
+                )
+                MiuixAutomationCopyRow(
+                    label = stringResource(R.string.home_automation_bottom_sheet_label_extras),
+                    value = extrasValue,
+                    monospace = true,
+                    onCopy = { copyTextWithToast(context, "shizuku_auth_token", extrasValue) },
+                )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            GlassDialogButton(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(android.R.string.ok), style = MiuixTheme.textStyles.button) }
+
+            SmallTitle(
+                text = stringResource(R.string.home_automation_section_token),
+                insideMargin = PaddingValues(start = 4.dp, top = 16.dp, end = 4.dp, bottom = 6.dp),
+            )
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                ArrowPreference(
+                    title = stringResource(R.string.home_automation_regenerate_token_title),
+                    summary = stringResource(R.string.home_automation_regenerate_token_summary),
+                    startAction = { RowLeadingIcon(AppSymbols.Refresh) },
+                    onClick = {
+                        openRegenerateAfterDismiss = true
+                        onDismiss()
+                    },
+                )
+            }
         }
     }
 
@@ -981,32 +1145,52 @@ private fun MiuixAutomationBottomSheet(
 }
 
 @Composable
-private fun MiuixAutomationIntentRow(label: String, value: String) {
-    val context = LocalContext.current
-    Column(
+private fun MiuixAutomationCopyRow(
+    label: String,
+    value: String,
+    monospace: Boolean,
+    onCopy: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("shizuku_intent", value))
-                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
-                    Toast.makeText(context, context.getString(R.string.toast_copied_to_clipboard), Toast.LENGTH_SHORT).show()
-                }
-            }
-            .padding(vertical = 4.dp),
+            .clickable(onClick = onCopy)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.body2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = if (monospace) {
+                    MiuixTheme.textStyles.body1.copy(fontFamily = FontFamily.Monospace)
+                } else {
+                    MiuixTheme.textStyles.body1
+                },
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = AppSymbols.Copy,
+            contentDescription = stringResource(R.string.home_adb_dialog_view_command_copy_button),
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.size(20.dp),
         )
     }
+}
+
+internal fun copyTextWithToast(context: Context, label: String, value: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, context.getString(R.string.toast_copied_to_clipboard), Toast.LENGTH_SHORT).show()
 }
 
 // --- ADB Discovery Dialog (mDNS) ---
@@ -1020,9 +1204,10 @@ private fun MiuixAdbDiscoveryDialog(
 ) {
     val context = LocalContext.current
     var port by remember { mutableIntStateOf(-1) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val adbMdns = remember {
         AdbMdns(context, AdbMdns.TLS_CONNECT) { discoveredPort ->
-            port = discoveredPort
+            mainHandler.post { port = discoveredPort }
         }
     }
 
@@ -1041,6 +1226,7 @@ private fun MiuixAdbDiscoveryDialog(
 
     LaunchedEffect(show, port) {
         if (show && port in 1..65535) {
+            adbMdns.stop()
             onPortDiscovered(port)
         }
     }
@@ -1072,15 +1258,13 @@ private fun MiuixAdbDiscoveryDialog(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 GlassDialogButton(
                     onClick = {
                         adbMdns.stop()
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button) }
                 Spacer(modifier = Modifier.width(20.dp))
                 GlassDialogButton(
@@ -1166,7 +1350,7 @@ private fun MiuixAdbPairDialog(
         },
         title = stringResource(
             if (isDiscovering && inMultiScreenOrDisplay) R.string.dialog_adb_pairing_discovery
-            else R.string.dialog_adb_pairing_title
+            else R.string.dialog_adb_pairing_title,
         ),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1226,15 +1410,13 @@ private fun MiuixAdbPairDialog(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 GlassDialogButton(
                     onClick = {
                         adbMdns.stop()
                         onDismiss()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button) }
                 if (!isDiscovering || !inMultiScreenOrDisplay) {
                     Spacer(modifier = Modifier.width(20.dp))
@@ -1348,12 +1530,10 @@ private fun MiuixUsbDebuggingNotEnabledDialog(show: Boolean, onDismiss: () -> Un
                 color = MiuixTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 GlassDialogButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) { Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button) }
                 Spacer(modifier = Modifier.width(20.dp))
                 GlassDialogButton(
@@ -1402,7 +1582,6 @@ private fun MiuixAccessibilityDialog(
         }
     }
 
-    // Keep one host and its closing content composed across dialog-kind changes and dismissal.
     GlassDialog(
         show = show && dialogKind >= 0,
         backdrop = LocalPageBackdrop.current,
@@ -1410,7 +1589,7 @@ private fun MiuixAccessibilityDialog(
         onDismissRequest = onDismiss,
         title = stringResource(
             if (dialogKind == 1) android.R.string.dialog_alert_title
-            else R.string.dialog_adb_pairing_title
+            else R.string.dialog_adb_pairing_title,
         ),
     ) {
         when (dialogKind) {

@@ -16,6 +16,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -82,15 +83,34 @@ class ViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var started = false
+    private var starterJob: Job? = null
 
     fun start(root: Boolean, port: Int) {
         if (started) return
         started = true
+        _output.postValue(Resource.loading(sb.toString()))
 
-        viewModelScope.launch(handler) {
+        starterJob = viewModelScope.launch(handler) {
             if (root) startRoot()
             else AdbStarter.startAdb(appContext, port, { log(it) })
             Starter.waitForBinder({ log(it) })
+        }
+    }
+
+    fun resetAndStart(root: Boolean, port: Int) {
+        starterJob?.cancel()
+        starterJob = null
+        sb.clear()
+        started = false
+        _output.value = Resource.loading("")
+        start(root, port)
+    }
+
+    fun cancelIfRunning() {
+        if (starterJob?.isActive == true) {
+            starterJob?.cancel()
+            starterJob = null
+            started = false
         }
     }
 

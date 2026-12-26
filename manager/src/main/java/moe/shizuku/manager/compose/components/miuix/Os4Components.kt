@@ -51,9 +51,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
-import top.yukonga.miuix.kmp.icon.glass.Close
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Backdrop available to page-local Glass dialogs, sheets, and dropdowns. */
@@ -133,14 +130,8 @@ fun Os4Scaffold(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val surfaceColor = MiuixTheme.colorScheme.surface
     val effectsEnabled = LocalThemeState.current.enableBlur && isRuntimeShaderSupported()
-    val pageBackdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
-    val contentBackdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
     val sampledPageBackdrop = pageBackdrop.takeIf { effectsEnabled }
     val sampledContentBackdrop = contentBackdrop.takeIf { effectsEnabled }
     val contentModifier = Modifier
@@ -189,8 +180,8 @@ fun Os4Scaffold(
                             navigationIcon = {
                                 GlassIconButton(onClick = onBack) {
                                     Icon(
-                                        imageVector = if (closeAction) MiuixIcons.Glass.Close
-                                        else MiuixIcons.Glass.ChevronBackward,
+                                        imageVector = if (closeAction) AppSymbols.Close1
+                                        else AppSymbols.ChevronBackward,
                                         contentDescription = stringResource(
                                             if (closeAction) R.string.about_dialog_button_close
                                             else R.string.navigation_back,
